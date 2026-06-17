@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useCallback, createContext, useContext } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { Task } from "@/types";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 // ── Task context shared across the shell ─────────────────────────────────────
 
@@ -31,8 +32,24 @@ export function useInterruptMode() { return useContext(InterruptContext); }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [noInterrupt, setNoInterrupt] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth.getUser().then(({ data }) => {
+      setUserEmail(data.user?.email ?? null);
+    });
+  }, []);
+
+  async function handleSignOut() {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   const refreshTasks = useCallback(async () => {
     try {
@@ -128,6 +145,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             >
               {noInterrupt ? "⏸ Do not disturb" : "⏸ Don't interrupt"}
             </button>
+
+            {/* User + sign out */}
+            {userEmail && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, borderLeft: "1px solid var(--border)", paddingLeft: 16 }}>
+                <span style={{ fontSize: 12, color: "var(--text-3)", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {userEmail}
+                </span>
+                <button
+                  onClick={handleSignOut}
+                  style={{
+                    fontSize: 12, fontWeight: 600, color: "var(--text-3)",
+                    padding: "3px 8px", borderRadius: 5, border: "1px solid var(--border)",
+                    background: "var(--surface)", cursor: "pointer",
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
