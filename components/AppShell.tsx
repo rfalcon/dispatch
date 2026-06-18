@@ -30,18 +30,27 @@ export function useInterruptMode() { return useContext(InterruptContext); }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+interface Profile {
+  id: string;
+  full_name: string | null;
+  role: "admin" | "clinician";
+  email: string | null;
+  clinic_id: string | null;
+}
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [noInterrupt, setNoInterrupt] = useState(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-    supabase.auth.getUser().then(({ data }) => {
-      setUserEmail(data.user?.email ?? null);
-    });
+    // Ensure profile row exists, then fetch it
+    fetch("/api/me", { method: "POST" })
+      .then((r) => r.json())
+      .then(({ profile }) => setProfile(profile ?? null))
+      .catch(() => {});
   }, []);
 
   async function handleSignOut() {
@@ -80,6 +89,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/", label: "Inbox" },
     { href: "/safety", label: "Safety net" },
     { href: "/tasks", label: "Tasks", badge: openCount > 0 ? openCount : null },
+    ...(profile?.role === "admin" ? [{ href: "/admin", label: "Admin", badge: null }] : []),
   ];
 
   return (
@@ -147,10 +157,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             {/* User + sign out */}
-            {userEmail && (
+            {profile && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, borderLeft: "1px solid var(--border)", paddingLeft: 16 }}>
+                {profile.role === "admin" && (
+                  <span style={{
+                    fontSize: 10, fontWeight: 700, letterSpacing: "0.06em",
+                    padding: "2px 6px", borderRadius: 4,
+                    background: "var(--brand-light)", color: "var(--brand)",
+                    textTransform: "uppercase",
+                  }}>
+                    Admin
+                  </span>
+                )}
                 <span style={{ fontSize: 12, color: "var(--text-3)", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {userEmail}
+                  {profile.full_name ?? profile.email}
                 </span>
                 <button
                   onClick={handleSignOut}

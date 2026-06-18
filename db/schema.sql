@@ -121,6 +121,24 @@ create table if not exists tasks (
   created_at   timestamptz not null default now()
 );
 
+-- ─── Multi-tenant: clinics & clinician profiles ──────────────────────────────
+
+create table if not exists clinics (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  timezone   text not null default 'America/Toronto',
+  created_at timestamptz default now()
+);
+
+create table if not exists profiles (
+  id         uuid primary key references auth.users(id) on delete cascade,
+  clinic_id  uuid references clinics(id),
+  full_name  text,
+  role       text not null default 'clinician' check (role in ('admin', 'clinician')),
+  email      text,
+  created_at timestamptz default now()
+);
+
 -- ─── Disable RLS (synthetic demo) ────────────────────────────────────────────
 
 alter table patients          disable row level security;
@@ -134,3 +152,5 @@ alter table form_results      disable row level security;
 alter table referral_results  disable row level security;
 alter table safety_results    disable row level security;
 alter table tasks             disable row level security;
+alter table clinics           disable row level security;
+alter table profiles          disable row level security;
