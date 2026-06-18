@@ -5,6 +5,74 @@ import type { InboxItem } from "@/types";
 import InboxItemRow from "./InboxItem";
 import PatientDrawer from "./PatientDrawer";
 
+function SummaryCards({ items }: { items: InboxItem[] }) {
+  const critical = items.filter((i) => i.ground_truth?.result_status === "critical").length;
+  const urgent   = items.filter((i) => i.ground_truth?.urgency === "urgent" && i.ground_truth?.result_status !== "critical").length;
+  const soon     = items.filter((i) => i.ground_truth?.urgency === "soon").length;
+  const routine  = items.filter((i) => i.ground_truth?.urgency === "routine").length;
+
+  const cards = [
+    {
+      label: "Critical",
+      value: critical,
+      description: "Needs action now",
+      bg: "var(--critical-bg)",
+      border: "var(--critical-border)",
+      valueColor: "var(--critical-text)",
+    },
+    {
+      label: "Urgent",
+      value: urgent,
+      description: "Same-day response",
+      bg: "var(--urgent-bg)",
+      border: "var(--urgent-border)",
+      valueColor: "var(--urgent-text)",
+    },
+    {
+      label: "Review soon",
+      value: soon,
+      description: "Within 1–3 days",
+      bg: "#fffbf0",
+      border: "#fde68a",
+      valueColor: "#78350f",
+    },
+    {
+      label: "Routine",
+      value: routine,
+      description: "File or delegate",
+      bg: "var(--surface-hover)",
+      border: "var(--border)",
+      valueColor: "var(--text-2)",
+    },
+  ];
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 24 }}>
+      {cards.map((c) => (
+        <div
+          key={c.label}
+          style={{
+            background: c.bg,
+            border: `1px solid ${c.border}`,
+            borderRadius: 10,
+            padding: "12px 14px",
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-3)", marginBottom: 4 }}>
+            {c.label}
+          </div>
+          <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: c.valueColor }}>
+            {c.value}
+          </div>
+          <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 4 }}>
+            {c.description}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function InboxClientShell({ items }: { items: InboxItem[] }) {
   const [drawerPatient, setDrawerPatient] = useState<{ uuid: string; name: string } | null>(null);
 
@@ -18,9 +86,11 @@ export default function InboxClientShell({ items }: { items: InboxItem[] }) {
           Inbox
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-3)", margin: "4px 0 0" }}>
-          {items.length} items · triaged, ranked, and routed — tap any item to review
+          {items.length} items · triaged, ranked, and routed by AI
         </p>
       </div>
+
+      <SummaryCards items={items} />
 
       <div>
         {items.map((item) => (
