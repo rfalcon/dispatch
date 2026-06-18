@@ -135,17 +135,35 @@ export default function InboxItemRow({
     }
   }
 
-  const dot = triage ? URGENCY_DOT[triage.urgency] : URGENCY_DOT.routine;
+  // Use ground_truth for immediate display before triage loads
+  const preUrgency = item.ground_truth?.urgency ?? "routine";
+  const preIsCritical = item.ground_truth?.result_status === "critical";
+  const urgency = triage?.urgency ?? preUrgency;
+  const isCritical = triage ? triage.result_status === "critical" : preIsCritical;
+  const dot = URGENCY_DOT[urgency] ?? URGENCY_DOT.routine;
+
+  const accentColor =
+    isCritical       ? "var(--critical-text)" :
+    urgency === "urgent" ? "#b45309" :
+    urgency === "soon"   ? "#ca8a04" :
+                           "var(--border-strong)";
+
   const isDone = ["actioned","escalated","snoozed"].includes(triageState);
-  const isCritical = triage?.result_status === "critical";
+
+  const URGENCY_LABEL: Record<string, string> = {
+    urgent:  isCritical ? "CRITICAL" : "URGENT",
+    soon:    "REVIEW SOON",
+    routine: "ROUTINE",
+  };
 
   return (
     <div style={{
       background: "var(--surface)",
-      border: `1px solid ${isCritical ? "var(--critical-border)" : "var(--border)"}`,
+      border: "1px solid var(--border)",
+      borderLeft: `3px solid ${accentColor}`,
       borderRadius: 8,
       marginBottom: 6,
-      opacity: isDone ? 0.6 : 1,
+      opacity: isDone ? 0.5 : 1,
       transition: "opacity 0.2s",
     }}>
       {/* Row header */}
@@ -167,13 +185,21 @@ export default function InboxItemRow({
               {new Date(item.received).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}
               {" · "}{item.channel.replace("_", " ")}
             </span>
+            <span style={{
+              fontSize: 10, fontWeight: 700, letterSpacing: "0.06em",
+              padding: "1px 5px", borderRadius: 3,
+              color: accentColor,
+              border: `1px solid ${accentColor}`,
+              opacity: 0.85,
+            }}>
+              {URGENCY_LABEL[urgency] ?? "ROUTINE"}
+            </span>
           </div>
-          {triage && (
+          {triage ? (
             <div style={{ fontSize: 13, color: "var(--text-2)", marginTop: 2 }}>
               {triage.one_line_summary}
             </div>
-          )}
-          {!triage && (
+          ) : (
             <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 2 }}>
               {item.raw_text.slice(0, 80)}…
             </div>

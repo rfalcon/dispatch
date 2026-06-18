@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { InboxItem } from "@/types";
 import InboxItemRow from "./InboxItem";
 import PatientDrawer from "./PatientDrawer";
+import { useInterruptMode } from "./AppShell";
 
 function SummaryCards({ items }: { items: InboxItem[] }) {
   const critical = items.filter((i) => i.ground_truth?.result_status === "critical").length;
@@ -75,6 +76,11 @@ function SummaryCards({ items }: { items: InboxItem[] }) {
 
 export default function InboxClientShell({ items }: { items: InboxItem[] }) {
   const [drawerPatient, setDrawerPatient] = useState<{ uuid: string; name: string } | null>(null);
+  const noInterrupt = useInterruptMode();
+
+  const visible = noInterrupt
+    ? items.filter((i) => (i.ground_truth?.urgency ?? "routine") !== "routine")
+    : items;
 
   return (
     <>
@@ -86,14 +92,16 @@ export default function InboxClientShell({ items }: { items: InboxItem[] }) {
           Inbox
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-3)", margin: "4px 0 0" }}>
-          {items.length} items · triaged, ranked, and routed by AI
+          {noInterrupt
+            ? `${visible.length} of ${items.length} items · routine items hidden`
+            : `${items.length} items · triaged, ranked, and routed by AI`}
         </p>
       </div>
 
       <SummaryCards items={items} />
 
       <div>
-        {items.map((item) => (
+        {visible.map((item) => (
           <InboxItemRow
             key={item.id}
             item={item}
