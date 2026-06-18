@@ -221,20 +221,34 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {/* Spacer */}
             <div style={{ flex: 1 }} />
 
-            {/* Don't interrupt toggle */}
+            {/* Do not disturb toggle */}
             <div style={{ position: "relative" }}>
               <button
                 onClick={toggleInterrupt}
+                role="switch"
+                aria-checked={noInterrupt}
                 style={{
-                  display: "flex", alignItems: "center", gap: 6,
-                  padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 500,
-                  border: "1px solid var(--border)",
+                  display: "flex", alignItems: "center", gap: 8,
+                  padding: "4px 10px 4px 12px", borderRadius: 100, fontSize: 12, fontWeight: 500,
+                  border: `1px solid ${noInterrupt ? "var(--urgent-border)" : "var(--border)"}`,
                   background: noInterrupt ? "var(--urgent-bg)" : "var(--surface)",
                   color: noInterrupt ? "var(--urgent-text)" : "var(--text-3)",
                 }}
                 title="Critical alerts always break through. Everything else queues until you turn this off."
               >
-                {noInterrupt ? "⏸ Do not disturb" : "⏸ Don't interrupt"}
+                Do not disturb
+                {/* Slider track */}
+                <span style={{
+                  position: "relative", width: 30, height: 17, borderRadius: 100, flexShrink: 0,
+                  background: noInterrupt ? "var(--urgent-text)" : "var(--border-strong)",
+                  transition: "background 0.15s",
+                }}>
+                  <span style={{
+                    position: "absolute", top: 2, left: noInterrupt ? 15 : 2,
+                    width: 13, height: 13, borderRadius: "50%", background: "#fff",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.3)", transition: "left 0.15s",
+                  }} />
+                </span>
                 {noInterrupt && heldQueue.length > 0 && (
                   <span style={{
                     background: "var(--urgent-text)", color: "#fff",
