@@ -692,13 +692,57 @@
       </tr>
       <tr>
         <td class="rank"></td>
-        <td><div class="item-name">Calibrated trust · actionable outputs</div><div class="item-note">Editable drafts · confidence badges · rule engine transparency</div></td>
+        <td><div class="item-name">Calibrated trust · actionable outputs</div><div class="item-note">Editable drafts · confidence badges · rule engine transparency · clinician always approves</div></td>
+        <td class="check">✓</td>
+      </tr>
+      <tr>
+        <td class="rank"></td>
+        <td><div class="item-name">Integration over fragmentation</div><div class="item-note">Single login — triage, briefs, forms, referrals, safety net, tasks in one shell. No new tabs.</div></td>
+        <td class="check">✓</td>
+      </tr>
+      <tr>
+        <td class="rank"></td>
+        <td><div class="item-name">Privacy by design</div><div class="item-note">Synthetic patients only in demo · minimal PHI scope in production · no data stored outside clinic's own DB</div></td>
         <td class="check">✓</td>
       </tr>
     </table>
   </div>
 
-  <!-- ── Slide 12: Architecture ── -->
+  <!-- ── Slide 12: Cost / Practical affordability ── -->
+  <div class="slide" id="slide-cost">
+    <div class="label">Design requirement · Practical affordability</div>
+    <h2>~$20/month per clinic.<br>No per-seat licence.</h2>
+
+    <div style="display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin:20px 0; max-width:580px;">
+      <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px;">
+        <div style="font-size:11px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-3); margin-bottom:6px;">AI API (Claude)</div>
+        <div style="font-size:26px; font-weight:700; color:var(--brand); line-height:1.1;">~$16/mo</div>
+        <div style="font-size:12px; color:var(--text-3); margin-top:4px;">50 items/day triage · 20 pre-visit briefs/day</div>
+      </div>
+      <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px;">
+        <div style="font-size:11px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-3); margin-bottom:6px;">Database (Supabase)</div>
+        <div style="font-size:26px; font-weight:700; color:var(--brand); line-height:1.1;">$0</div>
+        <div style="font-size:12px; color:var(--text-3); margin-top:4px;">Free tier — 25 GB storage, 50 K MAU</div>
+      </div>
+      <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px;">
+        <div style="font-size:11px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-3); margin-bottom:6px;">Hosting (Vercel)</div>
+        <div style="font-size:26px; font-weight:700; color:var(--brand); line-height:1.1;">$0</div>
+        <div style="font-size:12px; color:var(--text-3); margin-top:4px;">Hobby tier → Pro at scale</div>
+      </div>
+    </div>
+
+    <ul class="feature-list" style="margin-top:4px; max-width:560px;">
+      <li><span class="icon">→</span><span>Per-call billing — pay for what you use, not per clinician seat</span></li>
+      <li><span class="icon">→</span><span>Cached-first: each inbox item triaged once, result stored — repeat reads are free</span></li>
+      <li><span class="icon">→</span><span>One hour of avoidable physician admin time ($250+) covers <strong>15+ months</strong> of AI costs</span></li>
+    </ul>
+
+    <p class="text-3" style="margin-top:14px; font-size:12px;">
+      Estimate: claude-sonnet-4-6 · $3/M input · $15/M output · ~700 tokens per triage call avg · ~2 000 tokens per brief
+    </p>
+  </div>
+
+  <!-- ── Slide 13: Architecture ── -->
   <div class="slide" id="slide-11">
     <div class="label">Technical architecture</div>
     <h2>Production-grade stack,<br>FHIR-ready data model.</h2>
