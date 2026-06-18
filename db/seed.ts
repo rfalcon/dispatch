@@ -11,6 +11,9 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const TODAY = new Date().toISOString().split("T")[0];
 
+// Fixed UUID so the same clinic is referenced across seed runs
+const DEMO_CLINIC_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
+
 // ─── 1. PATIENTS (Throughline panel + inbox hero patients) ───────────────────
 //
 // "Inbox hero" patients are people who already have items in the Dispatch inbox
@@ -671,6 +674,9 @@ async function seed() {
   await db.from("appointments").delete().neq("id", "00000000-0000-0000-0000-000000000000");
   await db.from("encounters").delete().neq("id", "00000000-0000-0000-0000-000000000000");
   await db.from("patients").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  // Upsert demo clinic (profiles are NOT reset — linked to real auth users)
+  await db.from("clinics").upsert({ id: DEMO_CLINIC_ID, name: "Ottawa Family Medicine", city: "Ottawa", country: "Canada" }, { onConflict: "id" });
+  console.log("  + Clinic: Ottawa Family Medicine");
 
   // ── A. Patients, encounters, appointments, briefs ──────────────────────────
   console.log("\nSeeding patients…");
