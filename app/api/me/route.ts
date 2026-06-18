@@ -12,11 +12,11 @@ export async function GET() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, full_name, role, email, clinic_id")
+    .select("id, full_name, role, email, clinic_id, clinics(name)")
     .eq("id", user.id)
     .single();
 
-  return NextResponse.json({ profile: profile ?? null });
+  return NextResponse.json({ profile: flattenClinic(profile) });
 }
 
 // Called after login to ensure a profile row exists for this user.
@@ -45,9 +45,18 @@ export async function POST() {
 
   const { data: profile } = await svc
     .from("profiles")
-    .select("id, full_name, role, email, clinic_id")
+    .select("id, full_name, role, email, clinic_id, clinics(name)")
     .eq("id", user.id)
     .single();
 
-  return NextResponse.json({ profile });
+  return NextResponse.json({ profile: flattenClinic(profile) });
+}
+
+// Supabase returns the joined relation as a nested `clinics` object (or array,
+// depending on the inferred relationship) — flatten to a plain `clinic_name`.
+function flattenClinic(profile: Record<string, unknown> | null) {
+  if (!profile) return null;
+  const { clinics, ...rest } = profile;
+  const clinic = Array.isArray(clinics) ? clinics[0] : clinics;
+  return { ...rest, clinic_name: (clinic as { name?: string } | null)?.name ?? null };
 }

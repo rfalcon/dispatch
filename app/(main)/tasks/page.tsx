@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Task } from "@/types";
+import { useEffect, useMemo, useState } from "react";
+import type { Task, TaskSourceKind, TaskAssignee } from "@/types";
 import ConfidenceBadge from "@/components/ConfidenceBadge";
 import { useTaskContext } from "@/components/AppShell";
 
@@ -19,14 +19,36 @@ const ASSIGNEE_COLOR: Record<string, string> = {
   MOA:   "#b45309",
 };
 
+const KIND_OPTIONS: TaskSourceKind[] = ["triage", "form", "referral", "safety", "consult"];
+const ASSIGNEE_OPTIONS: TaskAssignee[] = ["MD", "nurse", "MOA"];
+
 export default function TasksPage() {
   const { tasks, refreshTasks } = useTaskContext();
+  const [query, setQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<TaskSourceKind | "all">("all");
+  const [assigneeFilter, setAssigneeFilter] = useState<TaskAssignee | "all">("all");
 
   useEffect(() => { refreshTasks(); }, [refreshTasks]);
 
-  const open   = tasks.filter((t) => t.status === "open");
-  const done   = tasks.filter((t) => t.status === "done");
-  const snoozed = tasks.filter((t) => t.status === "snoozed");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tasks.filter((t) => {
+      if (kindFilter !== "all" && t.source_kind !== kindFilter) return false;
+      if (assigneeFilter !== "all" && t.assignee !== assigneeFilter) return false;
+      if (!q) return true;
+      return (
+        t.patient_name.toLowerCase().includes(q) ||
+        t.title.toLowerCase().includes(q) ||
+        (t.body ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [tasks, query, kindFilter, assigneeFilter]);
+
+  const open    = filtered.filter((t) => t.status === "open");
+  const done    = filtered.filter((t) => t.status === "done");
+  const snoozed = filtered.filter((t) => t.status === "snoozed");
+
+  const hasFilters = query.trim() !== "" || kindFilter !== "all" || assigneeFilter !== "all";
 
   async function updateStatus(id: string, status: "open" | "done" | "snoozed") {
     await fetch("/api/tasks", {
@@ -35,6 +57,12 @@ export default function TasksPage() {
       body: JSON.stringify({ id, status }),
     });
     await refreshTasks();
+  }
+
+  function clearFilters() {
+    setQuery("");
+    setKindFilter("all");
+    setAssigneeFilter("all");
   }
 
   return (
@@ -48,12 +76,62 @@ export default function TasksPage() {
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-3)", margin: "4px 0 0" }}>
           Every action creates an auditable, editable task — {open.length} open
+          {hasFilters && ` of ${tasks.filter((t) => t.status === "open").length}`}
         </p>
+      </div>
+
+      {/* Search + filters */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search patient, title, or notes…"
+          style={{
+            flex: "1 1 220px", minWidth: 0, padding: "7px 10px",
+            border: "1px solid var(--border)", borderRadius: 6,
+            fontSize: 13, color: "var(--text)", background: "var(--surface)",
+          }}
+        />
+        <select
+          value={kindFilter}
+          onChange={(e) => setKindFilter(e.target.value as TaskSourceKind | "all")}
+          style={{ padding: "7px 8px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 13, background: "var(--surface)", color: "var(--text)" }}
+        >
+          <option value="all">All kinds</option>
+          {KIND_OPTIONS.map((k) => (
+            <option key={k} value={k}>{KIND_LABEL[k]}</option>
+          ))}
+        </select>
+        <select
+          value={assigneeFilter}
+          onChange={(e) => setAssigneeFilter(e.target.value as TaskAssignee | "all")}
+          style={{ padding: "7px 8px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 13, background: "var(--surface)", color: "var(--text)" }}
+        >
+          <option value="all">All assignees</option>
+          {ASSIGNEE_OPTIONS.map((a) => (
+            <option key={a} value={a}>{a}</option>
+          ))}
+        </select>
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            style={{ fontSize: 12, fontWeight: 600, color: "var(--brand)", background: "none", border: "none", cursor: "pointer", padding: "4px 2px" }}
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       {tasks.length === 0 && (
         <div style={{ color: "var(--text-3)", fontSize: 13, padding: "32px 0", textAlign: "center" }}>
           No tasks yet. Actions from the inbox and safety net will appear here.
+        </div>
+      )}
+
+      {tasks.length > 0 && filtered.length === 0 && (
+        <div style={{ color: "var(--text-3)", fontSize: 13, padding: "32px 0", textAlign: "center" }}>
+          No tasks match your search or filters.
         </div>
       )}
 
