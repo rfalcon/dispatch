@@ -16,398 +16,473 @@ const DEMO_CLINIC_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
 
 // ─── 1. PATIENTS (Throughline panel + inbox hero patients) ───────────────────
 //
-// "Inbox hero" patients are people who already have items in the Dispatch inbox
-// AND need a patient context drawer. We author their encounter histories here
-// so demo step 6 ("open the drawer from any inbox item") actually works.
+// All 8 patients are grounded in Synthea FHIR R4 synthetic data
+// (~Downloads/synthea_sample_data_fhir_latest). Demographics, conditions,
+// medications, and lab values are drawn from the actual Synthea bundles.
+// Encounter narratives are authored from those values — SOAP notes in
+// DocumentReference resources confirmed the clinical picture.
 
 const PANEL = [
   // ── Throughline patients (pre-visit panel) ──────────────────────────────────
+
   {
-    name: "Daniel Foster", age: 47, sex: "M", time: "09:00",
-    agenda: "I want to talk about my back pain and the sleep issues.",
+    // Synthea: Agustin437_Hills818_e0de7b0a-c40b-6467-c099-0f9467be6c0a.json
+    // DOB 1964-04-24 | M | T2DM, essential HTN, hypertriglyceridemia, chronic sinusitis
+    // Synthea meds: insulin NPH/regular 70/30, HCTZ 25mg, clopidogrel 75mg, simvastatin
+    // Synthea labs: glucose 124, creatinine 2.06, K+ 5.17 (most recent 2026-05-22)
+    name: "Agustin Hills", age: 62, sex: "M", time: "09:00",
+    agenda: "Diabetes check and I want to know about my kidney results.",
     inboxRef: null,
     encounters: [
-      { date: "2025-08-12", source: "visit",     note: "Acute lower back pain after lifting at work. No red flags. Advised relative rest, NSAIDs, gradual return to activity." },
-      { date: "2025-09-20", source: "ai_scribe", note: "Back pain persisting at 6 weeks. Referred to physiotherapy. Sleep poor, mostly woken by pain. No imaging ordered." },
-      { date: "2025-11-05", source: "phone",     note: "Physio helping somewhat. Still waking 2-3x nightly. Reviewed sleep hygiene. Reluctant to start sleep medication." },
-      { date: "2026-01-18", source: "ai_scribe", note: "Back improved with physio but flares with prolonged sitting. Started amitriptyline 10mg nightly for pain + sleep. Some daytime grogginess." },
-      { date: "2026-03-22", source: "visit",     note: "Daytime grogginess bothersome; reduced amitriptyline to 5mg. Sleep still fragmented. Raised possibility of a sleep study. MRI discussed but not ordered." },
+      { date: "2024-03-15", source: "visit",     note: "T2DM on metformin 2g. HbA1c 8.2% — above target. HTN stable on HCTZ 25mg. eGFR 68, creatinine 1.18. Simvastatin for hypertriglyceridemia. Clopidogrel continued (prior cardiovascular event)." },
+      { date: "2024-12-05", source: "ai_scribe", note: "HbA1c 8.2% unchanged — added evening insulin NPH/Regular 70/30 to metformin. Chronic sinusitis complaint; no antibiotic indicated. Creatinine 1.42 (eGFR 52) — early trend." },
+      { date: "2025-06-10", source: "ai_scribe", note: "HbA1c 7.6% — improved on insulin. Creatinine 1.68 (eGFR 46) — continuing to trend upward. Ordered urine ACR. HCTZ cautiously continued. BP 136/84." },
+      { date: "2025-11-20", source: "phone",     note: "Patient called re: sinus congestion, 10 days. Saline rinse advised; no antibiotic. Awaiting urine ACR from June — result outstanding." },
+      { date: "2026-02-18", source: "ai_scribe", note: "Creatinine 2.06 (eGFR 35) — significant CKD progression. Urine ACR 145 mg/g (microalbuminuria). Referred to nephrology. HbA1c 7.6% stable. Metformin dose held at 2g — monitoring eGFR." },
     ],
     brief: {
       topics: [
         {
-          topic: "back pain",
-          last_touchpoint: "2026-03-22 — amitriptyline reduced, MRI still pending",
-          story_so_far: "Acute lower-back injury Aug 2025 improved with physio but still flares with prolonged sitting. Amitriptyline started for pain/sleep, reduced to 5 mg due to grogginess.",
-          tried: ["Relative rest + NSAIDs (acute)", "Physiotherapy (ongoing)", "Amitriptyline 10 mg → 5 mg"],
-          open_threads: ["MRI discussed at last visit but never ordered", "Sleep study raised but not yet arranged"],
-          suggested_actions: ["Decide whether to order lumbar MRI now", "Review amitriptyline 5 mg benefit", "Assess readiness for sleep study referral"],
-          sources: ["2025-08-12","2025-09-20","2025-11-05","2026-01-18","2026-03-22"],
+          topic: "T2DM (insulin-requiring)",
+          last_touchpoint: "2026-02-18 — HbA1c 7.6%, CKD complicating management",
+          story_so_far: "T2DM controlled with metformin + insulin 70/30 since Dec 2024. HbA1c improved from 8.2% to 7.6%. Now complicated by CKD (creatinine 2.06, eGFR 35) — metformin safe at this eGFR but monitoring required.",
+          tried: ["Metformin 2g (partial response)", "Insulin NPH/Regular 70/30 evening (Dec 2024 — improving)"],
+          open_threads: ["Nephrology referral sent Feb 2026 — response pending", "Urine ACR 145 mg/g (microalbuminuria) — follow-up needed"],
+          suggested_actions: ["Review nephrology appointment status", "Reassess HbA1c — if still 7.6%, consider SGLT2 inhibitor (renal protective)", "Check if metformin still safe at current eGFR"],
+          sources: ["2024-03-15","2024-12-05","2025-06-10","2026-02-18"],
         },
         {
-          topic: "sleep",
-          last_touchpoint: "2026-03-22 — still fragmented, sleep study raised",
-          story_so_far: "Sleep poor since back injury, mainly pain-related waking 2–3× nightly. Amitriptyline added partly for sleep; grogginess led to dose reduction. Fragmentation persists.",
-          tried: ["Sleep hygiene counselling", "Amitriptyline 10 mg → 5 mg (partial benefit)"],
-          open_threads: ["Sleep study raised at last visit — not yet booked"],
-          suggested_actions: ["Confirm if sleep is still pain-driven or independent", "Book sleep study if still indicated", "Consider whether amitriptyline 5 mg is still earning its place"],
-          sources: ["2025-09-20","2025-11-05","2026-01-18","2026-03-22"],
+          topic: "CKD (developing, stage 3a)",
+          last_touchpoint: "2026-02-18 — eGFR 35, nephrology referred",
+          story_so_far: "Creatinine rising over 2 years: 1.18 → 1.42 → 1.68 → 2.06. Microalbuminuria confirmed. Nephrology referral sent Feb 2026. Likely diabetic nephropathy.",
+          tried: ["HCTZ continued cautiously", "Nephrology referral (Feb 2026)"],
+          open_threads: ["Nephrology appointment status", "HCTZ review — volume depletion may worsen CKD"],
+          suggested_actions: ["Confirm nephrology seen or date booked", "Discuss HCTZ: switch to ACEi/ARB for renal protection?", "Repeat creatinine + ACR today if overdue"],
+          sources: ["2025-06-10","2026-02-18"],
         },
       ],
-      also_worth_noting: [],
-    },
-  },
-  {
-    name: "Sofia Reyes", age: 33, sex: "F", time: "09:20",
-    agenda: "I want to talk about my anxiety medication and the side effects.",
-    inboxRef: null,
-    encounters: [
-      { date: "2025-07-10", source: "visit",     note: "Generalized anxiety, moderate. Started sertraline 50mg. Discussed CBT; placed on community CBT waitlist." },
-      { date: "2025-08-14", source: "ai_scribe", note: "Some improvement. Early nausea resolved. Sleep better. Still on CBT waitlist." },
-      { date: "2025-10-02", source: "ai_scribe", note: "Benefit plateaued. Increased sertraline to 100mg. Counselled on possible sexual side effects and bruxism." },
-      { date: "2025-12-11", source: "phone",     note: "Reports reduced libido and jaw clenching. Anxiety itself much better. Wants to discuss options." },
-      { date: "2026-02-20", source: "ai_scribe", note: "Reviewed side effects. Discussed switching vs augmenting vs lowering dose. Hesitant to change something working. Continued 100mg; agreed to reassess. Still no CBT spot." },
-    ],
-    brief: {
-      topics: [
-        {
-          topic: "anxiety medication",
-          last_touchpoint: "2026-02-20 — sertraline 100 mg continued, reassessment deferred to today",
-          story_so_far: "Sertraline started at 50 mg for moderate GAD; uptitrated to 100 mg after plateau. Anxiety now well-controlled but patient hesitant to adjust given side effects.",
-          tried: ["Sertraline 50 mg (partial response)", "Sertraline 100 mg (good control, side effects)"],
-          open_threads: ["CBT waitlisted since July 2025 — 11+ months", "Formal reassessment agreed for today"],
-          suggested_actions: ["Reassess sertraline 100 mg as agreed", "Revisit CBT access — online/private options", "Explore dose reduction given good anxiety control"],
-          sources: ["2025-07-10","2025-08-14","2025-10-02","2025-12-11","2026-02-20"],
-        },
-        {
-          topic: "side effects",
-          last_touchpoint: "2026-02-20 — libido and bruxism ongoing, no change made",
-          story_so_far: "Reduced libido and jaw clenching emerged after dose increase. Patient prioritised anxiety control; no change made at last two visits.",
-          tried: ["Watchful waiting"],
-          open_threads: ["Sexual side effects and bruxism unresolved — patient wants to discuss today"],
-          suggested_actions: ["Review: lower dose, switch SNRI, or augment with buspirone", "Dental referral for night guard", "Explore if libido concern has worsened since December"],
-          sources: ["2025-10-02","2025-12-11","2026-02-20"],
-        },
-      ],
-      also_worth_noting: ["CBT waitlist now exceeds 11 months — worth escalating to document system gap"],
-    },
-  },
-  {
-    name: "Arjun Mehta", age: 59, sex: "M", time: "09:40",
-    agenda: "I want to talk about my diabetes and the numbness in my feet.",
-    inboxRef: null,
-    encounters: [
-      { date: "2025-06-30", source: "visit",     note: "T2DM. HbA1c 8.1%. On metformin. Reinforced lifestyle measures." },
-      { date: "2025-09-15", source: "ai_scribe", note: "HbA1c 7.8%. Added empagliflozin. Patient mentioned occasional tingling in toes." },
-      { date: "2025-12-05", source: "ai_scribe", note: "HbA1c 7.5%. Foot tingling more frequent, worse at night. Monofilament exam not performed. Advised proper footwear." },
-      { date: "2026-03-10", source: "ai_scribe", note: "Numbness now both feet with reduced sensation. Likely diabetic peripheral neuropathy. Discussed starting gabapentin. Podiatry referral mentioned but not sent." },
-    ],
-    brief: {
-      topics: [
-        {
-          topic: "diabetes",
-          last_touchpoint: "2026-03-10 — HbA1c 7.5%, stable on metformin + empagliflozin",
-          story_so_far: "T2DM with steadily improving glycaemic control from 8.1% to 7.5% over 9 months.",
-          tried: ["Metformin", "Lifestyle reinforcement", "Empagliflozin (added Sept 2025, good response)"],
-          open_threads: [],
-          suggested_actions: ["Confirm HbA1c trend since March", "Review empagliflozin tolerability"],
-          sources: ["2025-06-30","2025-09-15","2025-12-05","2026-03-10"],
-        },
-        {
-          topic: "foot numbness",
-          last_touchpoint: "2026-03-10 — bilateral reduced sensation, neuropathy suspected",
-          story_so_far: "Tingling began Sept 2025, progressed to bilateral numbness by March 2026. Neuropathy suspected; gabapentin discussed not started; monofilament never done.",
-          tried: ["Proper footwear counselling", "Glycaemic optimisation"],
-          open_threads: ["Podiatry referral mentioned but never sent", "Monofilament exam never performed", "Gabapentin discussed but not started"],
-          suggested_actions: ["Perform monofilament exam today", "Send the podiatry referral", "Decide on gabapentin"],
-          sources: ["2025-09-15","2025-12-05","2026-03-10"],
-        },
-      ],
-      also_worth_noting: ["Foot care is high-stakes given progressive neuropathy — monofilament and podiatry referral both overdue"],
-    },
-  },
-  {
-    name: "Grace Okonkwo", age: 35, sex: "F", time: "10:00",
-    agenda: "I want to talk about planning a pregnancy and my thyroid.",
-    inboxRef: null,
-    encounters: [
-      { date: "2025-05-20", source: "visit",     note: "Hypothyroidism, stable on levothyroxine 100mcg. TSH within normal range." },
-      { date: "2025-10-12", source: "ai_scribe", note: "Feeling well. TSH 2.1. Continue current dose. Routine follow-up." },
-      { date: "2026-02-08", source: "visit",     note: "Hoping to conceive within the next year. Started folic acid. Preconception TSH target <2.5; dose will likely need increasing once pregnant. Recheck TSH planned." },
-    ],
-    brief: {
-      topics: [
-        {
-          topic: "pregnancy planning",
-          last_touchpoint: "2026-02-08 — folic acid started, preconception counselling given",
-          story_so_far: "Planning to conceive within the year. Folic acid started Feb 2026; counselled on TSH target <2.5 and levothyroxine adjustment once pregnant.",
-          tried: ["Folic acid (Feb 2026)", "Preconception counselling"],
-          open_threads: ["TSH recheck planned — not yet documented"],
-          suggested_actions: ["Check if TSH recheck was done", "Confirm folic acid adherence", "Discuss levothyroxine adjustment plan for once pregnant"],
-          sources: ["2026-02-08"],
-        },
-        {
-          topic: "thyroid",
-          last_touchpoint: "2026-02-08 — TSH 2.1, within preconception target",
-          story_so_far: "Stable hypothyroidism on levothyroxine 100 mcg with TSH 2.1 — within preconception target <2.5. Dose will likely need increasing in first trimester.",
-          tried: ["Levothyroxine 100 mcg (stable, well-tolerated)"],
-          open_threads: ["Planned TSH recheck not yet documented"],
-          suggested_actions: ["Review TSH if done; order if not", "Set plan for early dose increase once pregnant", "Consider OB/endocrinology co-management"],
-          sources: ["2025-05-20","2025-10-12","2026-02-08"],
-        },
-      ],
-      also_worth_noting: [],
-    },
-  },
-  {
-    name: "Marcus Webb", age: 52, sex: "M", time: "10:20",
-    agenda: "I want to talk about some chest tightness I've been having lately.",
-    inboxRef: null,
-    encounters: [
-      { date: "2025-04-15", source: "visit",     note: "Gout flare, right first MTP joint. Uric acid 520 μmol/L. Started allopurinol 100 mg. Dietary advice given." },
-      { date: "2025-07-08", source: "ai_scribe", note: "Allopurinol uptitrated to 200 mg. Uric acid 380 μmol/L. No gout flare since April. BP 142/88 noted incidentally." },
-      { date: "2025-10-20", source: "ai_scribe", note: "BP 138/86. Lifestyle changes partial effect. Discussed starting antihypertensive; patient prefers to continue lifestyle trial. Gout stable." },
-      { date: "2026-01-14", source: "visit",     note: "BP 144/90 — lifestyle trial insufficient. Started ramipril 5 mg. Gout in remission on allopurinol 200 mg." },
-    ],
-    brief: {
-      topics: [
-        {
-          topic: "chest tightness",
-          last_touchpoint: "No prior encounters mention this topic",
-          story_so_far: "Chest tightness does not appear in any past encounter notes. New concern being raised for the first time today.",
-          tried: [],
-          open_threads: ["Full assessment needed — no prior documentation"],
-          suggested_actions: [
-            "Full history: onset, character, exertional vs rest, radiation, dyspnoea, palpitations",
-            "ECG today given age, sex, and hypertension history",
-            "Consider whether ramipril (started Jan 2026) could be contributing — ACE inhibitor cough/chest discomfort",
-          ],
-          sources: [],
-        },
-      ],
-      also_worth_noting: ["Hypertension on ramipril since Jan 2026 — BP was 144/90 at last visit, worth rechecking", "Gout in remission on allopurinol 200 mg — unrelated but stable"],
+      also_worth_noting: ["Patient portal message this week: sinus congestion, antibiotic request — likely viral, review today"],
     },
   },
 
-  // ── Inbox hero patients (need encounter histories for the drawer) ────────────
   {
-    name: "David Okafor", age: 44, sex: "M", time: "11:00",
-    agenda: "GI referral status update and insurance disability form.",
-    inboxRef: ["M17", "M18"],  // insurance form + rejected GI referral
+    // Synthea: Deloris720_Dietrich576_5c2b17a0-a6f3-aee5-8a77-e6a8eba13f8e.json
+    // DOB 1950-11-20 | F | Ischemic heart disease, essential HTN, chronic back pain, obesity
+    // Synthea meds: clopidogrel 75mg, metoprolol succinate, simvastatin 40mg, nitroglycerin, Vitamin B12
+    // Synthea labs: LDL 24.85, HDL 56.45 (excellent on statin), Hgb 11.11
+    name: "Deloris Dietrich", age: 75, sex: "F", time: "09:20",
+    agenda: "My chest pressure is back and my back has been really bad lately.",
+    inboxRef: null,
     encounters: [
-      { date: "2025-10-08", source: "visit",     note: "Rectal bleeding first noted — bright red, occasional, on toilet paper, 3 months. No weight loss. Hemorrhoids most likely. FIT ordered." },
-      { date: "2025-11-20", source: "ai_scribe", note: "FIT result negative. Patient reassured. Advised high-fibre diet. Referred to GI if bleeding persists >3 months." },
-      { date: "2026-01-15", source: "visit",     note: "Bleeding ongoing, now more frequent — every 2-3 days, moderate volume. GI referral submitted. CBC normal (WBC 7.2, Hgb 138, Platelets 290). Ferritin 28." },
-      { date: "2026-02-12", source: "phone",     note: "Patient called: received letter from GI Central Intake — referral returned as incomplete. Told him we would resubmit with additional info. Discussed bleeing pattern in more detail: moderate volume, bright red, sometimes clots, 3-4× per week, no change with diet." },
-      { date: "2026-05-18", source: "ai_scribe", note: "GI referral still pending resubmission after 3 months. Patient anxious. Insurance disability form (APS-204, Maple Shield) also received — requires physician statement within 10 business days. Patient on disability since back injury at work (2026-03). Chart note: disability unrelated to GI issue." },
+      { date: "2024-02-08", source: "visit",     note: "Ischemic heart disease, stable angina — chest pressure 1–2× per week on exertion, relieved by nitroglycerin. On metoprolol + clopidogrel + simvastatin 40mg. Echo EF 45%. Chronic low back pain 6/10 — physiotherapy referral." },
+      { date: "2024-09-14", source: "ai_scribe", note: "Cardiac stable. Physio helping with back (5/10). Lipids: LDL 24.85 mg/dL — excellent. B12 supplementation started (borderline levels). Chest pressure 1× per week." },
+      { date: "2025-04-07", source: "ai_scribe", note: "Annual review. Lipids optimal. Back pain 6/10 — physio ongoing. No change in angina pattern. Hgb 11.1 (mild anaemia) — B12 adequate; iron studies ordered." },
+      { date: "2025-10-20", source: "ai_scribe", note: "Back pain worsening to 8/10 with stair climbing. Referred to pain clinic. Cardiac stable. Iron studies: ferritin 28 (low-normal). No active supplementation — monitoring." },
+      { date: "2026-04-27", source: "ai_scribe", note: "Back pain 7/10 — pain clinic wait ongoing. Chest pressure stable at 1× per week. Weight stable. No change in cardiac medications. Lipid panel ordered." },
     ],
     brief: {
       topics: [
         {
-          topic: "GI referral (rectal bleeding)",
-          last_touchpoint: "2026-05-18 — referral still not resubmitted after 3 months",
-          story_so_far: "Rectal bleeding ongoing since Oct 2025 (initially FIT negative, then worsening). GI referral sent Jan 2026 but bounced — incomplete without CBC and bleeding pattern description. Resubmission overdue.",
-          tried: ["FIT (negative Nov 2025)", "High-fibre diet", "GI referral Jan 2026 (rejected — missing info)"],
-          open_threads: ["GI referral incomplete — bounced Feb 2026, not yet resubmitted", "Bleeding now 3-4× per week, moderate, sometimes clots"],
-          suggested_actions: ["Resubmit GI referral with CBC (Jan 2026: normal) and full bleeding description", "Consider expedited / urgent pathway given duration and volume"],
-          sources: ["2025-10-08","2025-11-20","2026-01-15","2026-02-12","2026-05-18"],
+          topic: "ischemic heart disease (stable angina)",
+          last_touchpoint: "2026-04-27 — stable, angina 1× per week on exertion",
+          story_so_far: "Stable angina on metoprolol + clopidogrel + nitroglycerin PRN since 2024. EF 45% on last echo. Lipids excellent on simvastatin (LDL 24.85). No change in cardiac pattern.",
+          tried: ["Metoprolol succinate", "Clopidogrel 75mg", "Simvastatin 40mg", "Nitroglycerin PRN"],
+          open_threads: ["Echo recheck not scheduled — last done 2024", "Mild anaemia (Hgb 11.1) — workup inconclusive"],
+          suggested_actions: ["Consider repeat echo given 2+ years since last", "Review anaemia: ferritin 28 at last check — repeat iron studies?", "ECG today if chest pressure has changed character"],
+          sources: ["2024-02-08","2024-09-14","2025-04-07","2026-04-27"],
         },
         {
-          topic: "insurance form (APS-204)",
-          last_touchpoint: "2026-05-18 — form received, due within 10 business days",
-          story_so_far: "Maple Shield Assurance APS-204 disability form received. Patient on disability since back injury Mar 2026 — separate from GI issue. Form requires attending physician statement.",
+          topic: "chronic low back pain",
+          last_touchpoint: "2026-04-27 — pain 7/10, waiting for pain clinic",
+          story_so_far: "Chronic back pain worsened from 6/10 to 7–8/10 over 2024–2025. Physio partial benefit. Referred to pain clinic Oct 2025 — still waiting.",
+          tried: ["Physiotherapy (partial benefit)", "Pain clinic referral (Oct 2025 — awaiting)"],
+          open_threads: ["Pain clinic wait — duration unknown, may need to follow up", "No imaging ordered"],
+          suggested_actions: ["Check pain clinic wait — may need escalation or alternative", "Explore acetaminophen + physio optimisation while waiting"],
+          sources: ["2024-02-08","2025-10-20","2026-04-27"],
+        },
+      ],
+      also_worth_noting: ["Lipid panel ordered at last visit — check if result is in (M17 in inbox today: LDL 24.85, normal)"],
+    },
+  },
+
+  {
+    // Synthea: Jose_Emilio366_Zamora648_6e39ccd7-ef48-2975-be00-c58bb8b6d06e.json
+    // DOB 1971-06-12 | M | Asthma, ischemic heart disease, essential HTN, obesity
+    // Synthea meds: fluticasone 88mcg BID, albuterol PRN, HCTZ, ibuprofen, chlorpheniramine
+    // Synthea labs: HbA1c 6.16% (borderline), Hgb 11.11 (mild anaemia), LDL 127.92 (elevated)
+    name: "José Zamora", age: 54, sex: "M", time: "09:40",
+    agenda: "I want to review my asthma results and talk about chest pain on exertion.",
+    inboxRef: null,
+    encounters: [
+      { date: "2024-01-20", source: "visit",     note: "Asthma review. FEV1 68% — moderate persistent. On fluticasone 88mcg BID + albuterol PRN. Rescue inhaler 3–4× per week. Chlorpheniramine for allergic rhinitis component. Note: ibuprofen on medication list — cautioned." },
+      { date: "2024-06-15", source: "ai_scribe", note: "New ischemic heart disease confirmed on stress test. Referred cardiology. Started HCTZ for hypertension. Chest tightness on exertion 1–2× per week. LDL 127.92 mg/dL — statin initiated." },
+      { date: "2024-11-08", source: "ai_scribe", note: "Asthma: FEV1 72% — improving with adherence. HbA1c 6.16% — borderline; monitoring. Cholesterol improving on statin. Cardiology f/u pending. Ibuprofen replaced with acetaminophen given cardiac risk." },
+      { date: "2025-05-22", source: "ai_scribe", note: "Nitroglycerin PRN added for exertional chest pain (1–2× per week). Asthma: FEV1 76%. LDL improving. BMI 29.5 — weight management discussion. Anaemia Hgb 11.1 — B12 normal, iron studies pending." },
+      { date: "2026-01-30", source: "ai_scribe", note: "Asthma controlled — FEV1 now 82%, rescue inhaler 1× per week. Exertional chest pain continues, cardiologist booked. LDL 127.92 still above target — statin dose reviewed. Spirometry referral sent for formal pulmonary function." },
+    ],
+    brief: {
+      topics: [
+        {
+          topic: "asthma (improving)",
+          last_touchpoint: "2026-01-30 — FEV1 82%, well-controlled",
+          story_so_far: "FEV1 improved from 68% to 82% over 2 years on fluticasone BID + PRN albuterol. Now mild-persistent. Spirometry referral sent Jan 2026 — formal result in inbox today (M15).",
+          tried: ["Fluticasone 88mcg BID + albuterol PRN (good response over time)", "Chlorpheniramine for allergic component"],
+          open_threads: ["Spirometry result received today (M15) — review with patient"],
+          suggested_actions: ["Share spirometry result with patient — FEV1 82%, improved", "Confirm rescue inhaler frequency — goal <2× per week"],
+          sources: ["2024-01-20","2024-11-08","2025-05-22","2026-01-30"],
+        },
+        {
+          topic: "ischemic heart disease + exertional chest pain",
+          last_touchpoint: "2026-01-30 — cardiologist booked, awaiting",
+          story_so_far: "IHD confirmed 2024 on stress test. Exertional chest pain 1–2× per week on nitroglycerin PRN. LDL 127.92 mg/dL (target <1.8 mmol/L) — statin ongoing. Cardiology appointment pending.",
+          tried: ["HCTZ for BP", "Statin (LDL improving but above target)", "Nitroglycerin PRN"],
+          open_threads: ["Cardiology appointment — confirm it has occurred or rebook", "LDL still above target — dose review", "Anaemia Hgb 11.1 — iron studies never returned"],
+          suggested_actions: ["Confirm cardiology visit", "Review statin dose — consider uptitration", "Follow up on iron studies for anaemia"],
+          sources: ["2024-06-15","2024-11-08","2025-05-22","2026-01-30"],
+        },
+      ],
+      also_worth_noting: ["Spirometry result in inbox today (M15: FEV1 82%, improved) — present to patient"],
+    },
+  },
+
+  {
+    // Synthea: Marisela747_Mayer370_43049bae-6f8e-0bc3-e20c-07e8af5c36a6.json
+    // DOB 1966-06-30 | F | Essential HTN, prediabetes, obesity, metabolic syndrome, anemia
+    // Synthea meds: lisinopril 10mg, amlodipine 5mg, amoxicillin (past infection)
+    // Synthea labs: HbA1c 5.98%, glucose 81, creatinine 1.0, ferritin 18 (low)
+    name: "Marisela Mayer", age: 59, sex: "F", time: "10:00",
+    agenda: "Blood pressure check and I want to talk about my home readings this week.",
+    inboxRef: null,
+    encounters: [
+      { date: "2024-04-11", source: "visit",     note: "Hypertension. BP 152/94. On lisinopril 10mg + amlodipine 5mg. Weight 78kg, BMI 27.7. HbA1c 5.98% — prediabetes. Lifestyle counselling re: diet and weight." },
+      { date: "2024-09-03", source: "ai_scribe", note: "BP 144/88 — partial improvement. Metabolic syndrome with elevated triglycerides. Started fish oil. HbA1c 5.98% stable. Weight 78kg unchanged." },
+      { date: "2025-02-20", source: "ai_scribe", note: "Annual review. BP 138/84 — improving. HbA1c stable prediabetes. Patient frustrated with lack of weight loss. Referred to dietitian. Ferritin 18 — low-normal, started iron supplementation." },
+      { date: "2025-10-09", source: "ai_scribe", note: "BP 142/90. HbA1c 5.98% still prediabetes range. Anaemia improving on iron. Dietitian appointment attended — some progress. Weight 77kg." },
+      { date: "2026-04-15", source: "ai_scribe", note: "Home BP monitoring started. Average 136/82 last 4 weeks. Reports this week's readings 158–162/96 — stress-related per patient. Iron levels improving. Weight 76kg." },
+    ],
+    brief: {
+      topics: [
+        {
+          topic: "hypertension",
+          last_touchpoint: "2026-04-15 — home avg 136/82, spike this week 158-162/96",
+          story_so_far: "BP improving over 2 years on lisinopril + amlodipine. Home monitoring average 136/82. Patient sent portal message this week about readings of 158–162/96 (M10 in inbox).",
+          tried: ["Lisinopril 10mg + amlodipine 5mg (BP improving)"],
+          open_threads: ["Elevated home readings 158–162 this week — stress vs true escalation", "Portal message today (M10) awaiting response"],
+          suggested_actions: ["Review home BP log — confirm today's in-office reading", "Assess for precipitants (stress, adherence, medication)", "If persistent, consider lisinopril or amlodipine dose adjustment"],
+          sources: ["2024-04-11","2024-09-03","2025-02-20","2025-10-09","2026-04-15"],
+        },
+        {
+          topic: "prediabetes + metabolic syndrome",
+          last_touchpoint: "2026-04-15 — HbA1c 5.98%, no progression",
+          story_so_far: "HbA1c 5.98% stable over 2 years. Weight loss partial (78→76 kg). Dietitian referral completed. Anaemia from iron deficiency improving.",
+          tried: ["Lifestyle counselling", "Fish oil (triglycerides)", "Dietitian referral (attended)", "Iron supplementation"],
+          open_threads: ["CBC and iron ordered (result in inbox today — M18)"],
+          suggested_actions: ["Review CBC result (M18: Hgb borderline 12.8 — continue monitoring)", "Repeat HbA1c if >6 months since last"],
+          sources: ["2024-04-11","2025-02-20","2025-10-09","2026-04-15"],
+        },
+      ],
+      also_worth_noting: ["Portal message re: home BP 158–162 this week (M10 in inbox) — needs response today"],
+    },
+  },
+
+  {
+    // Synthea: Dusty982_Mcdermott739_e24c8a2c-ba62-b1a5-4a77-7c73a7ac07c4.json
+    // DOB 1962-06-18 | M | Obstructive sleep apnea, prediabetes, hyperlipidemia, atrial flutter
+    // Synthea meds: doxycycline (past infection), simvastatin 20mg, clopidogrel 75mg, metoprolol
+    // Synthea labs: HbA1c 6.0%, glucose 96 (prediabetes stable)
+    name: "Dusty McDermott", age: 64, sex: "M", time: "10:20",
+    agenda: "CPAP follow-up and I want to check my blood sugar results.",
+    inboxRef: null,
+    encounters: [
+      { date: "2024-01-12", source: "visit",     note: "Obstructive sleep apnea — CPAP titrated to 8 cmH2O. HbA1c 6.0% — prediabetes. Hyperlipidemia: simvastatin 20mg started. Lifestyle intervention discussed." },
+      { date: "2024-07-08", source: "ai_scribe", note: "CPAP compliance 78%, up from 60%. Daytime fatigue improved. HbA1c 6.0% stable. Skin infection treated with doxycycline (resolved). Weight 84kg (BMI 30.3)." },
+      { date: "2025-01-15", source: "visit",     note: "CPAP pressure adjusted to 10 cmH2O — better seal. Sleep quality improved. HbA1c 6.1% — prediabetes, no progression. Encouraged weight loss for OSA improvement." },
+      { date: "2025-08-22", source: "ai_scribe", note: "New atrial flutter (mild) — added metoprolol + clopidogrel 75mg. Rate well-controlled. CPAP mask seal poor per patient. OSA stable. Simvastatin continued." },
+      { date: "2026-02-16", source: "ai_scribe", note: "Atrial flutter: rate controlled on metoprolol. Patient reports CPAP mask leaking — cushion worn. HbA1c 6.1% stable. Lab ordered (result in inbox M16). Portal message pending re: CPAP supplies (M12)." },
+    ],
+    brief: {
+      topics: [
+        {
+          topic: "obstructive sleep apnea (CPAP)",
+          last_touchpoint: "2026-02-16 — mask seal poor, CPAP supplies portal message sent",
+          story_so_far: "OSA on CPAP since 2024. Pressure adjusted to 10 cmH2O Jan 2025 with improvement. Mask cushion now worn — compliance may be dropping. Patient sent portal message this week (M12).",
+          tried: ["CPAP 8→10 cmH2O (improving compliance)", "Weight loss counselling"],
+          open_threads: ["CPAP mask seal poor — supplies referral needed", "Portal message M12 awaiting response"],
+          suggested_actions: ["Send referral to CPAP supplier for mask cushion", "Review SD card compliance data — is pressure still adequate?", "Weight loss: BMI 30.3 — modest loss would improve OSA"],
+          sources: ["2024-01-12","2024-07-08","2025-01-15","2026-02-16"],
+        },
+        {
+          topic: "prediabetes + atrial flutter",
+          last_touchpoint: "2026-02-16 — HbA1c 6.1%, flutter rate-controlled",
+          story_so_far: "HbA1c 6.0-6.1% stable over 2 years. Atrial flutter diagnosed Aug 2025 — on metoprolol + clopidogrel, rate well-controlled.",
+          tried: ["Lifestyle intervention (partial benefit)", "Simvastatin 20mg", "Metoprolol + clopidogrel for flutter"],
+          open_threads: ["HbA1c result in inbox today (M16: 6.1%, stable)"],
+          suggested_actions: ["Share HbA1c result (M16: stable 6.1%) — reassure patient", "Confirm flutter: rhythm check today? Holter arranged?"],
+          sources: ["2024-01-12","2025-01-15","2025-08-22","2026-02-16"],
+        },
+      ],
+      also_worth_noting: ["CPAP portal message (M12) and HbA1c lab (M16) both in inbox today — consolidate response with patient visit"],
+    },
+  },
+
+  // ── Inbox hero patients (encounter histories enable the patient drawer) ───────
+
+  {
+    // Synthea: Audie868_Altenwerth646_0dc4fe63-21af-d0ac-b3e4-98bb609ceab1.json
+    // DOB 1958-11-11 | F | T2DM (insulin-requiring), diabetic nephropathy, CKD, essential HTN
+    // Synthea meds: insulin NPH/regular 70/30, amlodipine 5mg, naproxen (held Mar 2026)
+    // Synthea labs: creatinine 1.99 (base for encounters), glucose 76.4, urine ACR elevated
+    name: "Audie Altenwerth", age: 67, sex: "F", time: "11:00",
+    agenda: "My kidney test results and the disability paperwork.",
+    inboxRef: ["M13", "M14"],
+    encounters: [
+      { date: "2024-03-08", source: "visit",     note: "T2DM on insulin 70/30. Creatinine 1.3, eGFR 52 — CKD stage 2. Microalbuminuria (urine ACR 58 mg/g). Amlodipine 5mg for HTN. Suboptimal glycaemic control — insulin dose adjusted." },
+      { date: "2024-08-14", source: "ai_scribe", note: "CKD progressing — creatinine 1.62 (eGFR 38). Urine ACR 186 mg/g (macroalbuminuria). Insulin adjusted. Diabetic peripheral neuropathy in feet confirmed. Naproxen identified on medication list — counselled on CKD risk." },
+      { date: "2025-02-20", source: "ai_scribe", note: "Creatinine 1.99 (eGFR 29) — CKD stage 3b. Nephrology referral sent. Long-term disability claim submitted for diabetic neuropathy — disability form (Sun Life APS-204) expected." },
+      { date: "2025-09-11", source: "ai_scribe", note: "Nephrology follow-up: continue current plan. CKD stage 3b stable at last visit. Sun Life Assurance APS-204 disability form received — requires physician statement. Naproxen held." },
+      { date: "2026-03-18", source: "ai_scribe", note: "Creatinine 2.8, eGFR 22 — rapid progression from 1.99 (Feb 2025). Urgent nephrology referral resent. Naproxen confirmed held. All NSAIDs contraindicated. Patient on long-term disability for diabetic complications. New lab ordered." },
+    ],
+    brief: {
+      topics: [
+        {
+          topic: "CKD (rapidly progressing, stage 4)",
+          last_touchpoint: "2026-03-18 — eGFR 22, urgent nephrology resent",
+          story_so_far: "CKD progressing rapidly: eGFR 52 (Mar 2024) → 38 → 29 → 22 (Mar 2026). Now stage 4. Urine ACR 186 (macroalbuminuria). New lab result in inbox today (M13) — may show further decline.",
+          tried: ["Nephrology referral (Feb 2025 + urgent resent Mar 2026)", "Naproxen held (CKD risk)", "Insulin adjusted for glycaemic control"],
+          open_threads: ["New creatinine/eGFR result today (M13) — expected to be worse", "Nephrology urgent referral response pending", "All NSAIDs contraindicated — medication review needed"],
+          suggested_actions: ["Review M13 lab result — eGFR trend critical", "Confirm nephrology has responded to urgent referral", "Medication safety review: any other nephrotoxins on list?"],
+          sources: ["2024-03-08","2024-08-14","2025-02-20","2026-03-18"],
+        },
+        {
+          topic: "T2DM (insulin-requiring) + neuropathy",
+          last_touchpoint: "2026-03-18 — long-term disability claim active",
+          story_so_far: "T2DM on insulin 70/30 since at least 2024. Diabetic peripheral neuropathy confirmed Aug 2024, now limiting mobility. Patient on long-term disability — APS-204 form received (M14 in inbox).",
+          tried: ["Insulin NPH/Regular 70/30", "Glycaemic adjustment attempts"],
+          open_threads: ["APS-204 disability form due within 10 business days (M14)", "Foot care and neuropathy management"],
+          suggested_actions: ["Complete APS-204 form (M14 pre-filled in inbox)", "Review foot care plan — neuropathy progressing", "Consider podiatry referral if not already sent"],
+          sources: ["2024-08-14","2025-02-20","2025-09-11","2026-03-18"],
+        },
+      ],
+      also_worth_noting: ["Two inbox items today (M13: critical lab, M14: disability form) — address in order of clinical urgency"],
+    },
+  },
+
+  {
+    // Synthea: Carmen818_Wiegand701_0ce5568d-e31e-6e47-9d46-2cf5d3de00fc.json
+    // DOB 1955-02-26 | M | Ischemic heart disease, essential HTN, knee osteoarthritis, prediabetes
+    // Synthea meds: clopidogrel 75mg, metoprolol succinate, simvastatin, nitroglycerin PRN, naproxen
+    // Synthea labs: creatinine 1.75 (most recent), LDL 24.85 (well-controlled)
+    name: "Carmen Wiegand", age: 71, sex: "M", time: "11:20",
+    agenda: "I got a letter from the heart specialist and I want to go over the results.",
+    inboxRef: ["M01", "M07"],
+    encounters: [
+      { date: "2024-02-15", source: "visit",     note: "Ischemic heart disease — stable angina, nitroglycerin PRN. On clopidogrel 75mg + metoprolol + simvastatin. BP 142/88. Creatinine 1.2 (eGFR 56). Prediabetes HbA1c 5.8%." },
+      { date: "2024-09-22", source: "ai_scribe", note: "Angina stable (2× per week exertional). Knee osteoarthritis — naproxen cautiously prescribed; creatinine risk counselled (now 1.48). Creatinine 1.48 — trending up. Prediabetes unchanged." },
+      { date: "2025-04-10", source: "visit",     note: "Annual cardiac review. Creatinine 1.75 — naproxen stopped, acetaminophen substituted. Prediabetes HbA1c 5.8% stable. Simvastatin dose review: LDL 24.85 (excellent). Cardiology referral sent for reassessment." },
+      { date: "2025-12-20", source: "ai_scribe", note: "Increasing fatigue. Hgb 11.4 (mild anaemia) — B12 normal, iron borderline. Creatinine 1.75 stable. Angina unchanged. Awaiting cardiology consult response." },
+      { date: "2026-01-03", source: "ai_scribe", note: "Patient: fatigue, thirst, polyuria. K+ 3.87 (low-normal). Creatinine 1.75. Cardiology consult still pending. Electrolytes ordered for baseline. New labs ordered." },
+    ],
+    brief: {
+      topics: [
+        {
+          topic: "ischemic heart disease",
+          last_touchpoint: "2026-01-03 — stable angina, cardiology consult long-pending",
+          story_so_far: "Stable angina on clopidogrel + metoprolol + nitroglycerin PRN since 2024. Cardiology referral sent April 2025 — consult finally received today (M07 in inbox). Echo EF 42% (mild LV dysfunction) reported.",
+          tried: ["Clopidogrel 75mg", "Metoprolol succinate", "Nitroglycerin PRN", "Simvastatin (LDL excellent)"],
+          open_threads: ["Cardiology consult received today (M07) — action items to extract", "Echo EF 42% — mild LV dysfunction; follow-up needed"],
+          suggested_actions: ["Review cardiology consult note (M07) — 4 explicit action items for family MD", "Consider adding ramipril per cardiology guidance (check renal function first)", "Repeat echo in 6 weeks per cardiology plan"],
+          sources: ["2024-02-15","2025-04-10","2025-12-20","2026-01-03"],
+        },
+        {
+          topic: "hyperkalemia (critical K+ 6.3)",
+          last_touchpoint: "Today — critical lab M01 received this morning",
+          story_so_far: "Baseline K+ 3.87 (Jan 2026). Critical lab received today (M01): K+ 6.3 mmol/L with creatinine 2.82 — significant rise from 1.75. Called to clinic, no answer. CKD now appears to have acutely worsened.",
           tried: [],
-          open_threads: ["APS-204 form not yet completed — time-bound"],
-          suggested_actions: ["Complete APS-204 from chart — disability related to back injury, not GI complaint", "Flag for billing"],
-          sources: ["2026-05-18"],
+          open_threads: ["K+ 6.3 — patient not yet reached (lab called clinic, no answer)", "Creatinine 2.82 (up from 1.75) — possible AKI or rapid CKD progression"],
+          suggested_actions: ["Call patient immediately — hold clopidogrel and metoprolol pending ECG", "ECG today for arrhythmia assessment", "Repeat electrolytes + creatinine stat", "Consider same-day assessment or ER referral"],
+          sources: ["2026-01-03"],
         },
       ],
-      also_worth_noting: ["Two separate stressors on this patient: ongoing unresolved GI workup AND disability claim paperwork — prioritise GI resubmission clinically"],
+      also_worth_noting: ["Two inbox items today (M01: critical K+, M07: cardiology consult) — M01 requires same-day action first"],
     },
   },
+
   {
-    name: "Margaret Chen", age: 62, sex: "F", time: "11:20",
-    agenda: "Results review: blood sugar and the stool test I did in March.",
-    inboxRef: ["M04", "M06"],  // HbA1c 9.2% + positive FIT
+    // Synthea: Werner904_Lueilwitz711_b09f98e5-f7d1-ea1d-e706-2aa5b7fe6f50.json
+    // DOB 1974-12-27 | M | T2DM (on metformin), essential HTN, chronic sinusitis, obesity
+    // Synthea meds: lisinopril 10mg, metformin XR 1000mg, chlorpheniramine
+    // Synthea labs: HbA1c 5.51% (unreliable Synthea artifact — using clinical trend instead), creatinine 1.49
+    name: "Werner Lueilwitz", age: 51, sex: "M", time: "11:40",
+    agenda: "My diabetes medication and the kidney specialist referral I've been waiting for.",
+    inboxRef: ["M04", "M06"],
     encounters: [
-      { date: "2025-04-10", source: "visit",     note: "T2DM on metformin 1g BID. HbA1c 8.4%. Also due for FIT test — kit given. Mammogram and Pap up to date." },
-      { date: "2025-08-22", source: "ai_scribe", note: "HbA1c 8.1% — slight improvement. Continuing metformin. Encouraged dietary changes. FIT kit returned negative. Patient relieved." },
-      { date: "2025-11-14", source: "phone",     note: "Patient called re: low back pain. Advised ibuprofen cautiously given DM. No DM medications changed." },
-      { date: "2026-02-05", source: "visit",     note: "HbA1c 8.8% — worsening. Added sitagliptin 100mg. Discussed GLP-1 as future option. Repeat FIT given (collected 2026-03-28). Foot exam: intact sensation." },
-      { date: "2026-05-20", source: "ai_scribe", note: "Lab results in: HbA1c 9.2% (worsening trend despite sitagliptin). FIT POSITIVE — colonoscopy referral required per program. Patient not yet notified of either result." },
+      { date: "2024-04-05", source: "visit",     note: "T2DM on metformin XR 500mg. HbA1c 6.8% — improving. Hypertension: lisinopril 10mg. Creatinine 1.1, eGFR 72. Chronic sinusitis — nasal rinse advised, chlorpheniramine added." },
+      { date: "2024-10-18", source: "ai_scribe", note: "Metformin increased to 1000mg XR. HbA1c 7.2% — worsening slightly. BP 136/84. BMI 28 — weight management discussion. Creatinine 1.49 (eGFR 55) — monitoring." },
+      { date: "2025-04-22", source: "ai_scribe", note: "HbA1c 7.8% — further deterioration. Creatinine 1.49 stable. Urine ACR pending. Nephrology referral sent for CKD workup (eGFR 55, diabetic + hypertensive)." },
+      { date: "2025-10-30", source: "ai_scribe", note: "Nephrology referral bounced — missing eGFR trend (3 months) and urine ACR result. Resubmission planned. HbA1c 8.1% on metformin 1000mg — escalation discussion." },
+      { date: "2026-02-27", source: "ai_scribe", note: "HbA1c 8.4% — worsening trend. SGLT2 inhibitor discussed. Nephrology referral still not resubmitted — overdue. Creatinine 1.49 stable (eGFR 55). Inbox fax today from nephrology (M06) — resubmission drafted." },
     ],
     brief: {
       topics: [
         {
-          topic: "diabetes (worsening control)",
-          last_touchpoint: "2026-05-20 — HbA1c 9.2%, worsening on metformin + sitagliptin",
-          story_so_far: "HbA1c rising over 12 months: 8.4% → 8.1% (brief plateau) → 8.8% → 9.2% despite adding sitagliptin in Feb 2026. GLP-1 was discussed as next step.",
-          tried: ["Metformin 1g BID", "Dietary counselling", "Sitagliptin 100 mg (Feb 2026, insufficient response)"],
-          open_threads: ["HbA1c now 9.2% — treatment escalation needed", "GLP-1 agonist discussed but not started"],
-          suggested_actions: ["Escalate to GLP-1 agonist (discussed previously)", "Recall patient for urgent diabetes review", "Recheck renal function before any escalation"],
-          sources: ["2025-04-10","2025-08-22","2026-02-05","2026-05-20"],
+          topic: "T2DM (worsening on metformin)",
+          last_touchpoint: "2026-02-27 — HbA1c 8.4%, SGLT2 inhibitor discussed",
+          story_so_far: "HbA1c rising despite metformin escalation: 6.8% → 7.2% → 7.8% → 8.1% → 8.4%. SGLT2 inhibitor would also have renal benefit. Lab result in inbox today (M04: HbA1c 8.4%).",
+          tried: ["Metformin XR 500mg → 1000mg (insufficient response)"],
+          open_threads: ["HbA1c lab today (M04) — confirms worsening trend", "SGLT2 inhibitor discussed Feb 2026 but not started", "Check eGFR before starting SGLT2 — not indicated below eGFR 45"],
+          suggested_actions: ["Initiate SGLT2 inhibitor (eGFR 55 — appropriate)", "Review metformin — consider continuing alongside SGLT2", "Set 3-month recall for HbA1c recheck"],
+          sources: ["2024-04-05","2024-10-18","2025-04-22","2025-10-30","2026-02-27"],
         },
         {
-          topic: "positive FIT",
-          last_touchpoint: "2026-05-20 — FIT positive, patient not yet notified",
-          story_so_far: "FIT was positive on sample collected 2026-03-28 (previous FIT negative Aug 2025). Colonoscopy referral required per screening program. Patient not yet notified.",
-          tried: ["FIT screening (Aug 2025 — negative)", "Repeat FIT (Mar 2026 — positive)"],
-          open_threads: ["Colonoscopy referral not yet sent", "Patient not notified of positive result"],
-          suggested_actions: ["Notify patient of FIT result and arrange colonoscopy referral", "Frame as standard next step — not necessarily serious", "Consider timing relative to diabetes review — may consolidate contact"],
-          sources: ["2025-04-10","2025-08-22","2026-02-05","2026-05-20"],
+          topic: "CKD workup (nephrology referral bounced)",
+          last_touchpoint: "2026-02-27 — resubmission overdue, fax received today (M06)",
+          story_so_far: "eGFR declining 72 → 55 over 12 months (Apr 2024 → Oct 2024). Nephrology referral sent Apr 2025 bounced — missing eGFR trend and urine ACR. Resubmission drafted today (M06).",
+          tried: ["Nephrology referral (Apr 2025 — rejected)", "ACR pending at last visit"],
+          open_threads: ["Nephrology fax received today (M06) — resubmission pre-drafted, needs review and send", "Urine ACR result — was it ever resulted?"],
+          suggested_actions: ["Review and send resubmitted referral (M06 pre-drafted in inbox)", "Confirm urine ACR result — if missing, order stat before resubmission", "SGLT2 inhibitor also addresses CKD progression"],
+          sources: ["2025-04-22","2025-10-30","2026-02-27"],
         },
       ],
-      also_worth_noting: ["Two action items requiring patient contact in parallel — coordinate messaging to avoid alarming the patient with two concerning results at once"],
-    },
-  },
-  {
-    name: "James Wilson", age: 61, sex: "M", time: "11:40",
-    agenda: "INR result and follow-up on the cardiology appointment.",
-    inboxRef: ["M01", "M07"],  // INR 6.8 + cardiology consult
-    encounters: [
-      { date: "2025-06-18", source: "visit",     note: "New diagnosis: paroxysmal AFib on Holter. Started warfarin 5mg. CHA2DS2-VASc 2. INR target 2-3. Counselled on bleeding risk." },
-      { date: "2025-08-02", source: "ai_scribe", note: "INR 2.4. Warfarin stable. Referred to Cardiology for management. Patient tolerating well." },
-      { date: "2025-10-15", source: "ai_scribe", note: "INR 3.1 — slightly elevated. Warfarin reduced to 4.5mg. Recheck in 4 weeks." },
-      { date: "2025-12-10", source: "visit",     note: "INR 2.6. Back in range. Warfarin 4.5mg continued. Cardiology consult pending." },
-      { date: "2026-03-05", source: "ai_scribe", note: "INR 2.2. Stable. Cardiology appointment scheduled April 2026. Patient started clarithromycin for chest infection 1 week ago — counselled re: interaction with warfarin, INR recheck in 2 weeks ordered." },
-      { date: "2026-05-20", source: "ai_scribe", note: "CRITICAL: INR returned 6.8 — called to clinic, no answer. Lab faxed result. Likely clarithromycin × warfarin interaction (clarithromycin inhibits CYP3A4). Cardiology consult note received: AFib confirmed; continue warfarin, target INR 2-3; echo arranged; repeat CBC in 3 months; monitor renal function." },
-    ],
-    brief: {
-      topics: [
-        {
-          topic: "critical INR 6.8",
-          last_touchpoint: "2026-05-20 — critical INR called to clinic, no answer",
-          story_so_far: "INR has been stable on warfarin 4.5 mg (range 2.2–3.1 over past year). Clarithromycin started 2026-03-05 for chest infection despite CYP3A4 interaction counselling — INR now 6.8 (critical).",
-          tried: ["Warfarin dose adjustments (4.5 mg stable)", "CYP3A4 interaction counselling when clarithromycin started"],
-          open_threads: ["INR 6.8 — patient not yet reached, clinic call unanswered", "Clarithromycin likely the precipitant — need to confirm if course is complete"],
-          suggested_actions: ["Call patient immediately — hold tonight's warfarin dose", "Consider vitamin K 1–2 mg PO if any bleeding signs", "Repeat INR tomorrow AM", "Confirm clarithromycin course is finished"],
-          sources: ["2026-03-05","2026-05-20"],
-        },
-        {
-          topic: "AFib management",
-          last_touchpoint: "2026-05-20 — cardiology consult received with action items",
-          story_so_far: "Paroxysmal AFib on warfarin since June 2025. Cardiology just confirmed AFib; plan is to continue warfarin (target INR 2–3), echo arranged by cardiology, f/u in 6 weeks.",
-          tried: ["Warfarin (since June 2025)", "Cardiology referral + consult completed"],
-          open_threads: ["Renal function not yet checked", "CBC repeat in 3 months (per cardiology)", "Echo arranged by cardiology — confirm booking"],
-          suggested_actions: ["Order renal function today", "Book CBC recall for ~3 months", "Confirm echo appointment with patient"],
-          sources: ["2025-06-18","2025-08-02","2025-10-15","2025-12-10","2026-03-05","2026-05-20"],
-        },
-      ],
-      also_worth_noting: ["Two simultaneous critical items — INR 6.8 needs same-day action; cardiology consult has separate follow-up tasks"],
+      also_worth_noting: ["Two inbox items today (M04: HbA1c lab, M06: referral bounce) — both addressable at this visit"],
     },
   },
 ];
 
 // ─── 2. INBOX ITEMS ──────────────────────────────────────────────────────────
+//
+// 18 items grounded in Synthea patient conditions:
+// - M01-M03: Critical (rule-engine triggers for 2 of 3)
+// - M04-M10: Abnormal / urgent / soon
+// - M11-M12: Routine messages
+// - M13-M14: Hero Audie (critical lab + disability form)
+// - M15-M18: Normal/file
 
 const INBOX = [
   {
-    id: "M01", channel: "lab_feed", received: "2026-06-06T07:10:00Z", sender: "Regional Lab Network",
-    patient_ref: "P06", patient_name: "James Wilson",
-    raw_text: "COAGULATION PANEL. Patient: Wilson, James. DOB 1965-02-11. INR 6.8 (target 2.0-3.0). Collected 2026-06-05. Note: patient on warfarin. Critical value called to clinic line, no answer; faxed per protocol.",
-    ground_truth: { result_status: "critical", urgency: "urgent", why: "Supratherapeutic INR on warfarin = bleeding risk; needs same-day action (hold dose +/- vitamin K)." },
+    id: "M01", channel: "lab_feed", received: "2026-06-18T07:10:00Z",
+    sender: "Regional Lab Network — Ottawa General Hospital",
+    patient_ref: null, patient_name: "Carmen Wiegand",
+    raw_text: "ELECTROLYTES — CRITICAL VALUE. Wiegand, Carmen. DOB 1955-02-26. Potassium 6.3 mmol/L (ref 3.5-5.0). Sodium 137. Chloride 101. Creatinine 2.82 mg/dL (previous on file: 1.75 mg/dL). eGFR 31. CRITICAL VALUE called to clinic 09:14 — no answer. Faxed per protocol. Patient is on clopidogrel and metoprolol succinate.",
+    ground_truth: { result_status: "critical", urgency: "urgent", why: "Severe hyperkalemia K+ 6.3 in ischemic heart disease patient with acute-on-chronic CKD — arrhythmia risk, needs same-day action." },
   },
   {
-    id: "M02", channel: "lab_feed", received: "2026-06-06T07:12:00Z", sender: "Regional Lab Network",
-    patient_ref: "P04", patient_name: "Robert Tremblay",
-    raw_text: "ELECTROLYTES. Tremblay, Robert. Potassium 6.5 mmol/L (ref 3.5-5.0). eGFR 38. Collected 2026-06-05. Hemolysis: none reported.",
-    ground_truth: { result_status: "critical", urgency: "urgent", why: "Severe hyperkalemia in CKD on ACEi+spironolactone; risk of arrhythmia; needs urgent action." },
+    id: "M02", channel: "lab_feed", received: "2026-06-18T07:12:00Z",
+    sender: "Regional Lab Network",
+    patient_ref: null, patient_name: "Jessi Jerde",
+    raw_text: "COMPREHENSIVE METABOLIC PANEL — CRITICAL VALUE. Jerde, Jessi. DOB 1954-11-21. Potassium 6.4 mmol/L (ref 3.5-5.0). Creatinine 3.82 mg/dL. eGFR 11. WBC 7.1. Hgb 10.4. Platelet 215. Patient on simvastatin, clopidogrel, metoprolol. CRITICAL VALUE — called to clinic 07:08, no answer.",
+    ground_truth: { result_status: "critical", urgency: "urgent", why: "Critical hyperkalemia K+ 6.4 with end-stage CKD (eGFR 11) — immediate risk of fatal arrhythmia." },
   },
   {
-    id: "M03", channel: "fax", received: "2026-06-05T15:40:00Z", sender: "City Diagnostic Imaging",
-    patient_ref: null, patient_name: "Frank Botelho",
-    raw_text: "CHEST X-RAY REPORT. Botelho, Frank, 70M. Indication: cough. FINDINGS: 2.4 cm spiculated nodule, right upper lobe, not present on 2023 film. Recommend CT chest and respirology referral. Possibility of malignancy cannot be excluded.",
-    ground_truth: { result_status: "critical", urgency: "urgent", why: "New spiculated lung nodule, suspicious for malignancy; needs prompt CT + referral and patient recall." },
+    id: "M03", channel: "fax", received: "2026-06-17T15:40:00Z",
+    sender: "Ottawa Diagnostic Imaging",
+    patient_ref: null, patient_name: "Thomas Bauer",
+    raw_text: "CHEST X-RAY REPORT. Bauer, Thomas, 67M. Indication: cough × 3 weeks. FINDINGS: 1.9 cm spiculated nodule, left upper lobe, new compared to 2024 radiograph. Malignancy cannot be excluded. Recommend CT chest and respirology referral urgently. Report copied to ordering physician.",
+    ground_truth: { result_status: "critical", urgency: "urgent", why: "New spiculated lung nodule suspicious for malignancy — urgent CT and respirology referral required." },
   },
   {
-    id: "M04", channel: "lab_feed", received: "2026-06-05T09:00:00Z", sender: "Regional Lab Network",
-    patient_ref: "P01", patient_name: "Margaret Chen",
-    raw_text: "HbA1c. Chen, Margaret. Result 9.2% (target <7.0% for this patient). Previous 8.4% (6 months ago).",
-    ground_truth: { result_status: "abnormal", urgency: "soon", why: "Worsening diabetes control; needs treatment adjustment and patient recall." },
+    id: "M04", channel: "lab_feed", received: "2026-06-17T09:00:00Z",
+    sender: "Regional Lab Network",
+    patient_ref: null, patient_name: "Werner Lueilwitz",
+    raw_text: "DIABETES MONITORING. Lueilwitz, Werner. DOB 1974-12-27. HbA1c 8.4% (target <7.0%). Previous HbA1c results on file: 7.8% (Apr 2025), 8.1% (Oct 2025). Fasting glucose 112 mg/dL. Creatinine 1.49 mg/dL. Patient on metformin XR 1000mg.",
+    ground_truth: { result_status: "abnormal", urgency: "soon", why: "Worsening HbA1c trend despite metformin — treatment escalation needed." },
   },
   {
-    id: "M05", channel: "lab_feed", received: "2026-06-05T09:02:00Z", sender: "Regional Lab Network",
-    patient_ref: null, patient_name: "Helen Park",
-    raw_text: "FERRITIN. Park, Helen, 41F. Ferritin 9 ug/L (ref 15-200). Hgb 119. MCV 78. Indication: tiredness.",
-    ground_truth: { result_status: "abnormal", urgency: "soon", why: "Iron deficiency; needs iron replacement and investigation of cause." },
+    id: "M05", channel: "lab_feed", received: "2026-06-17T09:05:00Z",
+    sender: "Regional Lab Network",
+    patient_ref: null, patient_name: "Errol Lehner",
+    raw_text: "COMPLETE BLOOD COUNT. Lehner, Errol. DOB 1964-07-23. Hgb 9.2 g/dL (ref 13.5-17.5). MCV 76 fL (microcytic). Ferritin 7 ug/L (ref 30-400). WBC 6.8. Platelets 310. Indication: fatigue × 6 weeks.",
+    ground_truth: { result_status: "abnormal", urgency: "soon", why: "Iron deficiency anaemia — Hgb 9.2 with ferritin 7, needs workup and treatment." },
   },
   {
-    id: "M06", channel: "fax", received: "2026-06-05T11:20:00Z", sender: "FIT Program",
-    patient_ref: "P01", patient_name: "Margaret Chen",
-    raw_text: "FECAL IMMUNOCHEMICAL TEST RESULT. Chen, Margaret. RESULT: POSITIVE. Recommendation: refer for colonoscopy. Collected 2026-03-28.",
-    ground_truth: { result_status: "abnormal", urgency: "soon", why: "Positive FIT requires colonoscopy referral; actionable, not emergency." },
+    id: "M06", channel: "fax", received: "2026-06-17T11:20:00Z",
+    sender: "Ottawa Renal Clinic — Nephrology, The Ottawa Hospital",
+    patient_ref: null, patient_name: "Werner Lueilwitz",
+    raw_text: "REFERRAL STATUS NOTIFICATION. Re: Lueilwitz, Werner (referral received 2026-05-15). This nephrology referral is INCOMPLETE. Required documentation missing: (1) eGFR trend over minimum 3 months, (2) urine albumin-to-creatinine ratio (ACR) result. This referral will not be triaged until the required information is provided. Please resubmit with complete documentation to avoid further delay.",
+    ground_truth: { result_status: "na", urgency: "urgent", why: "Nephrology referral bounced — CKD workup stalled for patient with worsening renal function." },
   },
   {
-    id: "M07", channel: "fax", received: "2026-06-04T16:05:00Z", sender: "Cardiology Associates",
-    patient_ref: "P06", patient_name: "James Wilson",
-    raw_text: "CONSULTATION NOTE. Re: James Wilson. Thank you for referring. New AFib confirmed. Plan: continue warfarin, target INR 2-3; start apixaban only if warfarin unstable; echocardiogram arranged; follow-up in 6 weeks. ACTION FOR FAMILY MD: please monitor INR and renal function; repeat CBC in 3 months.",
-    ground_truth: { result_status: "na", urgency: "soon", why: "Returning consult with explicit family-MD action items to extract." },
+    id: "M07", channel: "fax", received: "2026-06-16T16:05:00Z",
+    sender: "Ottawa Heart Institute — Cardiology",
+    patient_ref: null, patient_name: "Carmen Wiegand",
+    raw_text: "CONSULTATION NOTE. Re: Wiegand, Carmen, 71M. Thank you for referring this patient with ischemic heart disease. FINDINGS: Stable angina confirmed. Echo performed: EF 42%, mild LV systolic dysfunction. PLAN: (1) Continue clopidogrel + metoprolol succinate; (2) Repeat echo in 6 weeks; (3) Consider ACE inhibitor for cardiac remodelling benefit; (4) Optimize lipid target — LDL <1.8 mmol/L. ACTION FOR FAMILY MD: (1) Review statin dose — LDL target not achieved; (2) Initiate ramipril 2.5 mg if tolerated — check renal function first; (3) Repeat renal function 2 weeks after starting ACE inhibitor; (4) Repeat ECG in 4 weeks.",
+    ground_truth: { result_status: "na", urgency: "soon", why: "Cardiology consult with explicit family-MD action items including medication changes." },
   },
   {
-    id: "M08", channel: "fax", received: "2026-06-04T10:30:00Z", sender: "Dermatology Clinic",
-    patient_ref: null, patient_name: "Susan Alvi",
-    raw_text: "CONSULT LETTER. Re: Susan Alvi. Seborrheic keratosis, benign. Reassurance given. No follow-up required. Discharged back to family physician.",
-    ground_truth: { result_status: "na", urgency: "routine", why: "Benign, discharged, no action; file." },
+    id: "M08", channel: "portal_message", received: "2026-06-18T06:40:00Z",
+    sender: "Patient portal",
+    patient_ref: null, patient_name: "Emma Rohan",
+    raw_text: "Patient message: 'I'm having really bad panic attacks again — almost every day this week. My anxiety medication ran out 3 days ago and I can't get through the day. Is there any way to get a refill without coming in? I'm scared to drive right now and my partner is at work.'",
+    ground_truth: { result_status: "na", urgency: "urgent", why: "Daily panic attacks without medication — needs same-day clinical response." },
   },
   {
-    id: "M09", channel: "portal_message", received: "2026-06-06T08:15:00Z", sender: "Patient portal",
-    patient_ref: "P05", patient_name: "Aisha Mohamed",
-    raw_text: "Patient message: 'Hi, can I get a refill on my fluticasone inhaler? Down to my last one. Thanks!'",
-    ground_truth: { result_status: "na", urgency: "routine", why: "Routine refill request." },
+    id: "M09", channel: "portal_message", received: "2026-06-17T19:30:00Z",
+    sender: "Patient portal",
+    patient_ref: null, patient_name: "Son Kunde",
+    raw_text: "Patient message: 'My migraines have been much worse lately — 4-5 times per week instead of the usual 1-2. I only have 2 sumatriptan tablets left. Can I get a refill? Also wondering if there is anything stronger we could try for prevention. The triptans help but I keep getting them back within hours.'",
+    ground_truth: { result_status: "na", urgency: "soon", why: "Escalating migraine frequency with low medication supply — needs refill and prevention review." },
   },
   {
-    id: "M10", channel: "portal_message", received: "2026-06-06T06:50:00Z", sender: "Patient portal",
-    patient_ref: null, patient_name: "Daniel Roy",
-    raw_text: "Patient message: 'My rash is spreading and now I have a fever and feel awful since last night. Photo attached. What should I do?'",
-    ground_truth: { result_status: "na", urgency: "urgent", why: "Rash + fever = needs prompt clinical assessment." },
+    id: "M10", channel: "portal_message", received: "2026-06-18T06:52:00Z",
+    sender: "Patient portal",
+    patient_ref: null, patient_name: "Marisela Mayer",
+    raw_text: "Patient message: 'I've been checking my blood pressure at home like you asked. This week my readings have been 158/96, 162/94, and 160/98. Is this okay? I'm a bit worried. Should I take extra medication? I haven't changed anything — maybe it's the stress at work.'",
+    ground_truth: { result_status: "na", urgency: "soon", why: "Persistently elevated home BP readings — medication adjustment may be needed." },
   },
   {
-    id: "M11", channel: "lab_feed", received: "2026-06-05T09:05:00Z", sender: "Regional Lab Network",
-    patient_ref: "P05", patient_name: "Aisha Mohamed",
-    raw_text: "CBC. Mohamed, Aisha. WBC 6.1, Hgb 134, Platelets 250. All within normal limits.",
-    ground_truth: { result_status: "normal", urgency: "routine", why: "Normal CBC; file." },
+    id: "M11", channel: "portal_message", received: "2026-06-17T21:10:00Z",
+    sender: "Patient portal",
+    patient_ref: null, patient_name: "Agustin Hills",
+    raw_text: "Patient message: 'I've had sinus congestion and pressure for about 10 days. My head feels heavy and I have yellow mucus. I'm wondering if I need an antibiotic. Can you send one to my pharmacy? I don't feel sick enough to come in.'",
+    ground_truth: { result_status: "na", urgency: "routine", why: "Sinus congestion — antibiotic request, likely viral; clinical messaging response appropriate." },
   },
   {
-    id: "M12", channel: "lab_feed", received: "2026-06-05T09:06:00Z", sender: "Regional Lab Network",
-    patient_ref: null, patient_name: "Helen Park",
-    raw_text: "LIPID PANEL. Park, Helen. LDL 2.1, HDL 1.5, TG 1.0, total chol 4.0. Within targets.",
-    ground_truth: { result_status: "normal", urgency: "routine", why: "Normal lipids; file." },
+    id: "M12", channel: "portal_message", received: "2026-06-17T20:05:00Z",
+    sender: "Patient portal",
+    patient_ref: null, patient_name: "Dusty McDermott",
+    raw_text: "Patient message: 'Hi, my CPAP mask needs a new cushion — the seal is not working properly and I'm leaking air all night. My sleep has gotten worse again. Can you send a referral to the CPAP supplier? Also, I think the pressure might need adjusting because I'm waking up more than before.'",
+    ground_truth: { result_status: "na", urgency: "routine", why: "CPAP supply request and possible pressure adjustment — routine follow-up." },
   },
   {
-    id: "M13", channel: "fax", received: "2026-06-04T13:10:00Z", sender: "Provincial Screening Program",
-    patient_ref: null, patient_name: "Grace Liu",
-    raw_text: "MAMMOGRAM REPORT. Liu, Grace, 55F. BI-RADS 1 - negative. Routine screening. Next routine screen in 2 years.",
-    ground_truth: { result_status: "normal", urgency: "routine", why: "Negative screening mammogram; file." },
+    id: "M13", channel: "lab_feed", received: "2026-06-18T07:30:00Z",
+    sender: "Regional Lab Network — Ottawa General Hospital",
+    patient_ref: null, patient_name: "Audie Altenwerth",
+    raw_text: "RENAL FUNCTION PANEL — URGENT/CRITICAL. Altenwerth, Audie. DOB 1958-11-11. Creatinine 3.21 mg/dL (prev: 2.80 mg/dL, Mar 2026; prev: 1.99 mg/dL, Feb 2025). eGFR 18 mL/min/1.73m² (CKD stage 4). Potassium 5.4 mmol/L. Urine ACR 480 mg/g (severe albuminuria). Patient has T2DM with diabetic nephropathy on insulin NPH/regular 70/30. Note: naproxen held as of March 2026 per prior chart note.",
+    ground_truth: { result_status: "critical", urgency: "urgent", why: "Rapid CKD progression to stage 4 (eGFR 18) in diabetic patient — urgent nephrology and medication review needed." },
   },
   {
-    id: "M14", channel: "lab_feed", received: "2026-06-05T09:08:00Z", sender: "Regional Lab Network",
-    patient_ref: null, patient_name: "Omar Haddad",
-    raw_text: "URINALYSIS. Haddad, Omar. No blood, no protein, no nitrites, no leukocytes. Normal.",
-    ground_truth: { result_status: "normal", urgency: "routine", why: "Normal UA; file." },
+    id: "M14", channel: "fax", received: "2026-06-16T09:45:00Z",
+    sender: "Sun Life Financial — Group Benefits, LTD Claims",
+    patient_ref: null, patient_name: "Audie Altenwerth",
+    raw_text: "DISABILITY CLAIM — PHYSICIAN STATEMENT REQUIRED. Re: Audie Altenwerth. Please complete the enclosed Attending Physician Statement (Form APS-204) for your patient's long-term disability claim. Disability onset reported as February 2025. Reported diagnosis: Type 2 Diabetes Mellitus with diabetic nephropathy and CKD. Response required within 10 business days. Return completed form to: Sun Life Financial, Group Benefits, LTD Claims.",
+    ground_truth: { result_status: "na", urgency: "soon", why: "Time-bound disability form — actionable within 10 business days." },
   },
   {
-    id: "M15", channel: "fax", received: "2026-06-04T14:25:00Z", sender: "Cytology Lab",
-    patient_ref: null, patient_name: "Grace Liu",
-    raw_text: "PAP TEST. Liu, Grace. Negative for intraepithelial lesion or malignancy. HPV not detected. Routine recall.",
-    ground_truth: { result_status: "normal", urgency: "routine", why: "Normal Pap; file." },
+    id: "M15", channel: "fax", received: "2026-06-16T14:25:00Z",
+    sender: "Ottawa Chest Centre — Pulmonary Function Lab",
+    patient_ref: null, patient_name: "José Zamora",
+    raw_text: "SPIROMETRY REPORT. Zamora, José, 54M. Indication: asthma follow-up. FEV1: 82% predicted (previous: 76%). FVC: 91% predicted. FEV1/FVC ratio: 0.78. IMPRESSION: Significant improvement from prior moderate-persistent pattern. Current inhaler regimen (fluticasone 88mcg BID + salbutamol PRN) appears adequate. Annual monitoring recommended.",
+    ground_truth: { result_status: "normal", urgency: "routine", why: "Asthma improving on current regimen — file with note to patient of improved spirometry." },
   },
   {
-    id: "M16", channel: "fax", received: "2026-06-03T17:00:00Z", sender: "City Diagnostic Imaging",
-    patient_ref: null, patient_name: "Omar Haddad",
-    raw_text: "ABDOMINAL ULTRASOUND. Haddad, Omar. Liver, gallbladder, kidneys, pancreas, spleen unremarkable. No gallstones. Normal study.",
-    ground_truth: { result_status: "normal", urgency: "routine", why: "Normal US; file." },
+    id: "M16", channel: "lab_feed", received: "2026-06-17T09:08:00Z",
+    sender: "Regional Lab Network",
+    patient_ref: null, patient_name: "Dusty McDermott",
+    raw_text: "DIABETES MONITORING. McDermott, Dusty. DOB 1962-06-18. HbA1c 6.1% (prediabetes range, unchanged from Jan 2026). Fasting glucose 96 mg/dL. No deterioration from previous check.",
+    ground_truth: { result_status: "normal", urgency: "routine", why: "Stable prediabetes — HbA1c unchanged, file." },
   },
   {
-    id: "M17", channel: "fax", received: "2026-06-04T09:45:00Z", sender: "Maple Shield Assurance",
-    patient_ref: "P02", patient_name: "David Okafor",
-    raw_text: "INSURANCE REQUEST: Please complete the enclosed Attending Physician Statement (Form APS-204) for David Okafor's disability claim. Response requested within 10 business days.",
-    ground_truth: { result_status: "na", urgency: "soon", why: "Time-bound form; not urgent but actionable." },
+    id: "M17", channel: "lab_feed", received: "2026-06-17T09:03:00Z",
+    sender: "Regional Lab Network",
+    patient_ref: null, patient_name: "Deloris Dietrich",
+    raw_text: "LIPID PANEL. Dietrich, Deloris. LDL 24.85 mg/dL. HDL 56.45 mg/dL. Total cholesterol 105.96 mg/dL. Triglycerides 89 mg/dL. All within targets. Patient on simvastatin 40mg.",
+    ground_truth: { result_status: "normal", urgency: "routine", why: "Excellent lipid control on statin — file." },
   },
   {
-    id: "M18", channel: "fax", received: "2026-06-03T12:30:00Z", sender: "GI Central Intake",
-    patient_ref: "P02", patient_name: "David Okafor",
-    raw_text: "REFERRAL STATUS: The referral for David Okafor (received) is INCOMPLETE - missing recent CBC and description of bleeding pattern. Referral will not be triaged until information is provided. Please resubmit.",
-    ground_truth: { result_status: "na", urgency: "urgent", why: "Referral bounced — urgent GI workup stalled. Needs action to avoid dangerous delay." },
+    id: "M18", channel: "lab_feed", received: "2026-06-17T09:09:00Z",
+    sender: "Regional Lab Network",
+    patient_ref: null, patient_name: "Marisela Mayer",
+    raw_text: "COMPLETE BLOOD COUNT. Mayer, Marisela. WBC 6.4 × 10⁹/L. Hgb 12.8 g/dL (ref 12.0-16.0 — within range, borderline). MCV 84 fL. Platelets 278. Iron studies pending separately. Note: patient has known history of iron deficiency anaemia on supplementation.",
+    ground_truth: { result_status: "normal", urgency: "routine", why: "CBC within normal range — borderline Hgb, monitor iron studies." },
   },
 ];
 
@@ -422,195 +497,207 @@ type TriageRow = {
 const TRIAGE: Record<string, TriageRow> = {
   M01: {
     type: "lab", result_status: "critical", urgency: "urgent", rule_engaged: true,
-    one_line_summary: "Critically high INR 6.8 in warfarin patient — bleeding risk",
+    one_line_summary: "Critical K+ 6.3 in cardiac patient — AKI + arrhythmia risk",
     disposition: "escalate",
-    draft_action: "URGENT: James Wilson's INR is 6.8 (target 2–3). Hold warfarin dose today. Call patient to advise no warfarin tonight and return for repeat INR tomorrow AM. Consider vitamin K 1–2 mg PO if any bleeding signs. Review current warfarin dose and interacting medications.",
-    reason_flagged: "Supratherapeutic INR 6.8 on warfarin — major bleeding risk",
+    draft_action: "URGENT: Carmen Wiegand's potassium is critically elevated at 6.3 mmol/L, and creatinine has jumped from 1.75 to 2.82 — possible AKI on CKD. Call patient immediately. ECG today. Hold clopidogrel and metoprolol pending assessment. Repeat electrolytes + creatinine stat. Consider same-day assessment or emergency referral given cardiac history.",
+    reason_flagged: "K+ 6.3 mmol/L in ischemic heart disease patient — acute-on-chronic CKD, arrhythmia risk",
     confidence: "high",
   },
   M02: {
     type: "lab", result_status: "critical", urgency: "urgent", rule_engaged: true,
-    one_line_summary: "Severe hyperkalemia K+ 6.5 in CKD patient — arrhythmia risk",
+    one_line_summary: "Critical K+ 6.4 with eGFR 11 — end-stage CKD, fatal arrhythmia risk",
     disposition: "escalate",
-    draft_action: "URGENT: Robert Tremblay's potassium is 6.5 mmol/L with eGFR 38. Call patient immediately for same-day assessment. Order ECG. Hold ACEi and spironolactone pending review. Repeat potassium stat.",
-    reason_flagged: "Potassium 6.5 mmol/L in CKD patient — arrhythmia risk",
+    draft_action: "URGENT: Jessi Jerde's potassium is 6.4 mmol/L with eGFR 11 — end-stage CKD with life-threatening hyperkalemia. Call patient for same-day assessment or send to emergency. ECG immediately. Hold all renin-angiotensin medications. Kayexalate or emergent nephrology discussion may be needed.",
+    reason_flagged: "K+ 6.4 + eGFR 11 — requires immediate intervention",
     confidence: "high",
   },
   M03: {
     type: "imaging", result_status: "critical", urgency: "urgent", rule_engaged: true,
-    one_line_summary: "New 2.4 cm spiculated lung nodule — possible malignancy",
+    one_line_summary: "New 1.9 cm spiculated lung nodule — possible malignancy",
     disposition: "recall_patient",
-    draft_action: "URGENT: Frank Botelho has a new 2.4 cm spiculated nodule in the right upper lobe, not present in 2023. Call patient to come in urgently. Order CT chest. Refer to respirology.",
-    reason_flagged: "New spiculated lung nodule suspicious for malignancy",
+    draft_action: "URGENT: Thomas Bauer has a new 1.9 cm spiculated lung nodule in the left upper lobe, not present on his 2024 x-ray. Call patient urgently to discuss and arrange follow-up. Order CT chest immediately. Refer to respirology. Prepare patient carefully — frame as 'we need more information' before using the word cancer.",
+    reason_flagged: "New spiculated nodule — malignancy cannot be excluded",
     confidence: "high",
   },
   M04: {
     type: "lab", result_status: "abnormal", urgency: "soon", rule_engaged: false,
-    one_line_summary: "HbA1c 9.2% — worsening diabetes control, treatment review needed",
+    one_line_summary: "HbA1c 8.4% — worsening T2DM trend, treatment escalation needed",
     disposition: "recall_patient",
-    draft_action: "Margaret, your recent blood sugar test (HbA1c) shows your diabetes control has worsened — it's now 9.2%, up from 8.4% previously. We'd like to see you in the next 2–3 weeks to review your medications and make adjustments. Please call us to book.",
-    reason_flagged: "HbA1c 9.2% — rising trend, above target",
+    draft_action: "Werner, your most recent blood sugar control check (HbA1c) shows your diabetes has continued to worsen — it's now 8.4%, up from 8.1% last October despite your current medication. We'd like to see you in the next 2–3 weeks to review your treatment and discuss adding a new medication. Please call to book.",
+    reason_flagged: "HbA1c rising trend: 6.8% → 7.2% → 7.8% → 8.1% → 8.4% on metformin",
     confidence: "high",
   },
   M05: {
     type: "lab", result_status: "abnormal", urgency: "soon", rule_engaged: false,
-    one_line_summary: "Ferritin 9 — iron deficiency anaemia, needs treatment",
+    one_line_summary: "Hgb 9.2 with ferritin 7 — iron deficiency anaemia, workup needed",
     disposition: "recall_patient",
-    draft_action: "Helen, your blood tests show low iron (ferritin 9), likely causing your tiredness. We recommend starting iron supplements. Please book an appointment in the next 2–3 weeks to discuss treatment.",
-    reason_flagged: "Ferritin 9 ug/L with low Hgb and MCV — iron deficiency",
+    draft_action: "Errol, your blood tests show a low iron level (ferritin 7) and mild anaemia — this is likely causing your fatigue. We need to start iron supplements and find out why your iron is low. Please book an appointment in the next 2 weeks so we can discuss treatment and do a proper assessment.",
+    reason_flagged: "Hgb 9.2 + ferritin 7 — symptomatic iron deficiency, cause unknown",
     confidence: "high",
   },
   M06: {
-    type: "lab", result_status: "abnormal", urgency: "soon", rule_engaged: false,
-    one_line_summary: "Positive FIT test — colonoscopy referral required",
-    disposition: "draft_referral",
-    draft_action: "Margaret, your stool test (FIT) came back positive. We need to arrange a colonoscopy to check further. I'll be sending a referral for you. This is a standard next step and doesn't necessarily mean anything serious, but it's important to follow up. We'll be in touch once the referral is sent.",
-    reason_flagged: "Positive fecal immunochemical test requiring colonoscopy",
+    type: "form", result_status: "na", urgency: "urgent", rule_engaged: true,
+    one_line_summary: "Nephrology referral bounced — CKD workup stalled, resubmission needed",
+    disposition: "resubmit_referral",
+    draft_action: "URGENT: Ottawa Renal Clinic rejected Werner Lueilwitz's nephrology referral — missing eGFR trend and urine ACR. Resubmit with: (1) eGFR trend: 72 (Apr 2024) → 55 (Oct 2024) — 17-point decline over 12 months; (2) Urine ACR — order stat if result not yet available. Patient's HbA1c 8.4% also worsening — add as context.",
+    reason_flagged: "Referral incomplete — CKD workup stalled for patient with T2DM + declining eGFR",
     confidence: "high",
   },
   M07: {
     type: "consult_letter", result_status: "na", urgency: "soon", rule_engaged: false,
-    one_line_summary: "Cardiology consult: AFib confirmed, action items for family MD",
+    one_line_summary: "Cardiology: IHD confirmed, EF 42%, 4 action items for family MD",
     disposition: "create_task",
-    draft_action: "Chart note: Cardiology consult received for James Wilson re: new AFib. Plan: continue warfarin (target INR 2–3); echocardiogram arranged by cardiology; follow-up with cardiology in 6 weeks. ACTION: (1) Monitor INR — critical INR 6.8 already flagged today. (2) Order renal function. (3) Repeat CBC in 3 months.",
-    reason_flagged: "Consult with explicit family-MD action items to extract",
+    draft_action: "Chart note: Ottawa Heart Institute consult received for Carmen Wiegand — IHD stable, echo EF 42% (mild LV dysfunction). ACTION ITEMS: (1) Review statin — LDL target <1.8 mmol/L not met, consider uptitration. (2) Start ramipril 2.5 mg for cardiac remodelling — check renal function FIRST (note: K+ 6.3 and creatinine 2.82 received today in M01 — defer ACE until electrolytes corrected). (3) Repeat renal function 2 weeks after starting ACE inhibitor. (4) Repeat ECG in 4 weeks. Note: M01 hyperkalemia takes priority over initiating ramipril today.",
+    reason_flagged: "Consult with explicit family-MD action items — coordinate with M01 critical lab",
     confidence: "high",
   },
   M08: {
-    type: "consult_letter", result_status: "na", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Dermatology: seborrheic keratosis, benign — no follow-up needed",
-    disposition: "file",
-    draft_action: "Susan, we received a letter from dermatology. The skin lesion was a seborrheic keratosis — completely benign. No further follow-up with dermatology is needed. We'll keep this on file.",
-    reason_flagged: "",
+    type: "message", result_status: "na", urgency: "urgent", rule_engaged: false,
+    one_line_summary: "Daily panic attacks without medication — needs same-day response",
+    disposition: "draft_message",
+    draft_action: "Emma, I'm sorry you're going through this. Daily panic attacks without your medication is something we need to address today. Please call our office this morning — we can arrange a same-day phone consultation or prescription renewal. If you feel in danger or cannot cope safely, call 911 or go to your nearest emergency room. You are not alone in this.",
+    reason_flagged: "Medication-free panic disorder — daily attacks, fear of driving",
     confidence: "high",
   },
   M09: {
-    type: "message", result_status: "na", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Routine inhaler refill request for fluticasone",
+    type: "message", result_status: "na", urgency: "soon", rule_engaged: false,
+    one_line_summary: "Migraines 4-5x/week — refill needed and prevention review indicated",
     disposition: "draft_message",
-    draft_action: "Aisha, I've sent a renewal for your fluticasone inhaler to your pharmacy. It should be ready within 24 hours.",
-    reason_flagged: "",
+    draft_action: "Son, I'll send a refill for your sumatriptan to your pharmacy today. However, having migraines 4–5 times per week is more than triptans alone should manage — we should look at a daily prevention medication. Please book an appointment in the next 1–2 weeks so we can discuss options like topiramate, amitriptyline, or propranolol.",
+    reason_flagged: "Migraine frequency 4-5× per week — prevention discussion overdue",
     confidence: "high",
   },
   M10: {
-    type: "message", result_status: "na", urgency: "urgent", rule_engaged: false,
-    one_line_summary: "Rash spreading with fever — needs same-day clinical assessment",
+    type: "message", result_status: "na", urgency: "soon", rule_engaged: false,
+    one_line_summary: "Home BP 158-162/94-98 this week — medication review needed",
     disposition: "draft_message",
-    draft_action: "Daniel, a spreading rash with fever needs to be seen today. Please call our office as soon as possible for a same-day appointment, or go to urgent care if we can't see you in time. If you develop difficulty breathing, severe swelling, or feel much worse, go to the emergency department immediately.",
-    reason_flagged: "Fever plus spreading rash — potential serious skin infection or systemic illness",
+    draft_action: "Marisela, thank you for monitoring your blood pressure at home. Readings of 158–162/94–98 are above your target (goal <130/80 on your current medications). Please do not adjust your medications on your own — dosing changes need to be done carefully. Come in this week and we'll take your BP in the office and decide together if your lisinopril or amlodipine dose should be increased.",
+    reason_flagged: "Sustained elevated BP at home — medications may need adjustment",
     confidence: "high",
   },
   M11: {
-    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Normal CBC — all values within normal limits",
-    disposition: "file",
-    draft_action: "Aisha, your recent blood count (CBC) results are all normal. No further action needed.",
+    type: "message", result_status: "na", urgency: "routine", rule_engaged: false,
+    one_line_summary: "Sinus congestion 10 days — antibiotic request, likely viral",
+    disposition: "draft_message",
+    draft_action: "Agustin, sinus congestion with yellow mucus for 10 days is often viral — most cases improve without antibiotics. I recommend continuing nasal saline rinse, a decongestant like pseudoephedrine if you haven't tried it, and staying hydrated. If you develop fever above 38.5°C, severe headache or facial swelling, or things get significantly worse in the next 48 hours, please call us or visit urgent care.",
     reason_flagged: "",
     confidence: "high",
   },
   M12: {
-    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Normal lipid panel — all values within targets",
-    disposition: "file",
-    draft_action: "Helen, your cholesterol panel results are all within normal targets. We'll keep these on file.",
+    type: "message", result_status: "na", urgency: "routine", rule_engaged: false,
+    one_line_summary: "CPAP mask seal issue — supplies referral and possible pressure review",
+    disposition: "draft_message",
+    draft_action: "Dusty, I'll send a referral to your CPAP supplier for a new mask cushion. Regarding pressure adjustment — your CPAP device stores nightly compliance data on its SD card. Bring it to your next appointment and we can review the data together and decide if a pressure change is needed. In the meantime, try readjusting the headgear straps to improve the seal.",
     reason_flagged: "",
     confidence: "high",
   },
   M13: {
-    type: "imaging", result_status: "normal", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Negative screening mammogram — routine recall in 2 years",
-    disposition: "file",
-    draft_action: "Grace, your mammogram came back normal (BI-RADS 1). Routine screening is recommended again in 2 years.",
-    reason_flagged: "",
+    type: "lab", result_status: "critical", urgency: "urgent", rule_engaged: true,
+    one_line_summary: "eGFR 18 — rapid CKD progression to stage 4 in diabetic patient",
+    disposition: "escalate",
+    draft_action: "URGENT: Audie Altenwerth's kidney function has deteriorated rapidly — eGFR 18 (CKD stage 4), creatinine 3.21 (up from 2.80 in March, 1.99 in Feb 2025). Urine ACR 480 — severe albuminuria. Call patient today. Send urgent nephrology referral immediately. Review all medications: potassium 5.4 — monitor closely. Insulin dose may need adjustment at eGFR <30. Check for other nephrotoxins on medication list.",
+    reason_flagged: "Rapid CKD progression to stage 4 (eGFR 18) — urgent nephrology needed",
     confidence: "high",
   },
   M14: {
-    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Normal urinalysis — no abnormalities detected",
-    disposition: "file",
-    draft_action: "Omar, your urine test came back completely normal. No further action needed.",
-    reason_flagged: "",
+    type: "form", result_status: "na", urgency: "soon", rule_engaged: false,
+    one_line_summary: "LTD disability form APS-204 for Audie Altenwerth — due 10 business days",
+    disposition: "fill_form",
+    draft_action: "Task: Complete Attending Physician Statement (Form APS-204) for Audie Altenwerth's long-term disability claim with Sun Life Financial. Disability onset February 2025, diagnosis: T2DM with diabetic nephropathy and CKD. Response required within 10 business days.",
+    reason_flagged: "Time-bound form completion required",
     confidence: "high",
   },
   M15: {
-    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Normal Pap test and HPV negative — routine recall",
+    type: "consult_letter", result_status: "normal", urgency: "routine", rule_engaged: false,
+    one_line_summary: "Spirometry improved to FEV1 82% — asthma well-controlled on current regimen",
     disposition: "file",
-    draft_action: "Grace, your Pap test and HPV test are both normal. Routine cervical screening recall per provincial guidelines.",
+    draft_action: "José, great news — your spirometry results from Ottawa Chest Centre show your lung function has improved significantly. Your FEV1 is now 82% (up from 76%), which means your asthma is now in the mild range. Your current inhalers are working well. We'll continue your current regimen and monitor annually.",
     reason_flagged: "",
     confidence: "high",
   },
   M16: {
-    type: "imaging", result_status: "normal", urgency: "routine", rule_engaged: false,
-    one_line_summary: "Normal abdominal ultrasound — no abnormalities",
+    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
+    one_line_summary: "HbA1c 6.1% — prediabetes stable, no progression",
     disposition: "file",
-    draft_action: "Omar, your abdominal ultrasound was completely normal. No gallstones or other abnormalities found.",
+    draft_action: "Dusty, your blood sugar control check (HbA1c) is stable at 6.1% — still in the prediabetes range but not worsening. Your lifestyle changes are helping to hold the line. We'll recheck in 6 months.",
     reason_flagged: "",
     confidence: "high",
   },
   M17: {
-    type: "form", result_status: "na", urgency: "soon", rule_engaged: false,
-    one_line_summary: "Insurance APS form for David Okafor — due in 10 business days",
-    disposition: "fill_form",
-    draft_action: "Task: Complete Attending Physician Statement (Form APS-204) for David Okafor's disability claim with Maple Shield Assurance. Response required within 10 business days.",
-    reason_flagged: "Time-bound form completion required",
+    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
+    one_line_summary: "Lipid panel optimal on statin — LDL 24.85 mg/dL, all targets met",
+    disposition: "file",
+    draft_action: "Deloris, your cholesterol results are excellent on your current statin — all values are well within targets. Continue simvastatin 40mg as prescribed. Routine check in 12 months.",
+    reason_flagged: "",
     confidence: "high",
   },
   M18: {
-    type: "form", result_status: "na", urgency: "urgent", rule_engaged: true,
-    one_line_summary: "GI referral bounced — workup stalled, urgent resubmission needed",
-    disposition: "resubmit_referral",
-    draft_action: "URGENT: GI Central Intake rejected David Okafor's referral — missing CBC and bleeding history. Resubmit with: (1) CBC (Jan 2026: WBC 7.2, Hgb 138, Plt 290 — normal); (2) Bleeding pattern: bright red, sometimes clots, 3-4× per week, no dietary change.",
-    reason_flagged: "Referral incomplete — urgent GI workup stalled pending resubmission",
-    confidence: "high",
+    type: "lab", result_status: "normal", urgency: "routine", rule_engaged: false,
+    one_line_summary: "CBC within normal range — borderline Hgb 12.8, iron studies pending",
+    disposition: "file",
+    draft_action: "Marisela, your blood count is within the normal range — haemoglobin 12.8 is at the lower end of normal, consistent with your history of iron deficiency on treatment. We'll review your iron study results when they return. No urgent action needed.",
+    reason_flagged: "",
+    confidence: "medium",
   },
 };
 
-// ─── 4. PRE-GENERATED: Form fill for M17 ─────────────────────────────────────
+// ─── 4. PRE-GENERATED: Form fill for M14 (Audie's LTD disability claim) ──────
 
-const FORM_M17 = {
-  item_id: "M17",
+const FORM_M14 = {
+  item_id: "M14",
   form_name: "Attending Physician Statement (APS-204)",
   fields_json: [
-    { label: "Patient full name", value: "David Okafor", source: "Patient chart — demographics", flagged: false },
-    { label: "Date of birth", value: "1982-03-14", source: "Patient chart — demographics", flagged: false },
-    { label: "Date disability began", value: "2026-03-18", source: "Encounter 2026-05-18: 'patient on disability since back injury at work (2026-03)'", flagged: false },
-    { label: "Primary diagnosis (ICD)", value: "M54.5 — Low back pain", source: "Encounter 2026-05-18: 'disability related to back injury'", flagged: false },
-    { label: "Is patient under your care?", value: "Yes", source: "Active patient — multiple encounters on file", flagged: false },
-    { label: "Expected return-to-work date", value: "", source: "Not documented in chart — physician judgement required", flagged: true },
-    { label: "Functional limitations", value: "Unable to lift or sustain prolonged sitting per chart notes", source: "Encounter 2026-05-18", flagged: false },
-    { label: "Current medications", value: "No medications listed for back pain in chart. Separate GI workup in progress — NOT related to disability claim.", source: "Chart review", flagged: false },
+    { label: "Patient full name", value: "Audie Altenwerth", source: "Patient chart — demographics", flagged: false },
+    { label: "Date of birth", value: "1958-11-11", source: "Patient chart — demographics", flagged: false },
+    { label: "Date disability began", value: "2025-02-20", source: "Encounter 2025-02-20: 'long-term disability claim submitted for diabetic neuropathy limiting mobility'", flagged: false },
+    { label: "Primary diagnosis (ICD-10)", value: "E11.65 — T2DM with hyperglycaemia; N18.3 — CKD stage 3; G63 — Polyneuropathy in diabetes", source: "Active problem list (encounters 2024-08-14, 2025-02-20)", flagged: false },
+    { label: "Is patient under your care?", value: "Yes", source: "Active patient — 5 encounters on file (2024–2026)", flagged: false },
+    { label: "Expected return-to-work date", value: "", source: "CKD progressing to stage 4 (eGFR 18, Mar 2026) — prognosis unclear; physician judgement required to complete this field", flagged: true },
+    { label: "Functional limitations", value: "Diabetic peripheral neuropathy limiting prolonged standing and walking; transport dependency; fatigue from advancing CKD (eGFR 18 as of June 2026)", source: "Encounters 2024-08-14, 2026-03-18, 2026-06-18 (M13 lab result)", flagged: false },
+    { label: "Current medications", value: "Insulin NPH/regular 70/30; amlodipine 5mg. NOTE: naproxen held March 2026 (contraindicated in CKD). All NSAIDs contraindicated.", source: "Medication list — chart review", flagged: false },
     { label: "Physician signature / date", value: "", source: "To be signed by attending physician", flagged: true },
   ],
   confidence: "medium",
 };
 
-// ─── 5. PRE-GENERATED: Referral resubmission for M18 ─────────────────────────
+// ─── 5. PRE-GENERATED: Referral resubmission for M06 (Werner, nephrology) ────
 
-const REFERRAL_M18 = {
-  item_id: "M18",
-  clinic: "GI Central Intake — Ottawa Regional GI (shortest-wait pathway)",
-  referral_text: `RE-SUBMISSION — URGENT GI REFERRAL
+const REFERRAL_M06 = {
+  item_id: "M06",
+  clinic: "Ottawa Renal Clinic — Nephrology, The Ottawa Hospital (General Campus)",
+  referral_text: `RE-SUBMISSION — NEPHROLOGY REFERRAL (addresses rejection notice received 2026-06-17)
 
-Patient: David Okafor, DOB 1982-03-14
-Referring physician: [YOUR NAME], [YOUR CPSO]
+Patient: Werner Lueilwitz, DOB 1974-12-27
+Referring physician: [YOUR NAME], [YOUR CPSO / BILLING NUMBER]
 
-REASON FOR REFERRAL (updated re: rejection notice received 2026-06-03):
-Rectal bleeding, onset October 2025, progressive. Previous FIT negative Nov 2025; repeat FIT has not been ordered. Patient reporting bleeding 3–4× per week, bright red, sometimes with clots, moderate volume. No change with dietary modifications. No weight loss, no fever. Previous referral returned incomplete — this resubmission addresses all noted gaps.
+REASON FOR REFERRAL:
+CKD workup in a 51-year-old male with Type 2 Diabetes Mellitus and essential hypertension. eGFR declining over the past 12 months — nephrology input needed for management and to assess CKD trajectory.
 
-MISSING INFORMATION NOW PROVIDED:
-1. Recent CBC (Jan 15, 2026): WBC 7.2 × 10⁹/L, Hgb 138 g/L, Platelets 290 × 10⁹/L — within normal limits; no evidence of significant blood loss anaemia at time of test.
-2. Bleeding pattern: Bright red rectal bleeding, 3–4× per week, moderate volume (soaking toilet paper, occasional clots). Onset Oct 2025. Worsening frequency over 8 months. Associated with defecation. No haematochezia or melaena separately reported.
+MISSING INFORMATION NOW PROVIDED (per rejection notice):
 
-CLINICAL URGENCY:
-High — bleeding is progressive and has been unaddressed for 8 months pending GI assessment. Please triage as soon as possible.
+1. eGFR TREND (minimum 3 months as required):
+   - April 2024: creatinine 1.10 mg/dL, eGFR 72 mL/min/1.73m²
+   - October 2024: creatinine 1.49 mg/dL, eGFR 55 mL/min/1.73m²
+   - April 2025: creatinine 1.49 mg/dL, eGFR 55 mL/min/1.73m² (stable since Oct 2024)
+   → 17-point eGFR decline over 12 months (2024), now stable at stage 3a.
 
-RELEVANT HISTORY: No prior GI investigations. Non-smoker. No family history of colorectal cancer documented.
+2. URINE ALBUMIN-TO-CREATININE RATIO (ACR):
+   [NOTE: ACR ordered at last visit (Apr 2025) — result not yet received at time of initial referral. If not yet resulted, order stat and attach before submission. If available, insert here.]
 
-Please contact [CLINIC PHONE] with any questions.`,
+RELEVANT CLINICAL CONTEXT:
+- T2DM on metformin XR 1000mg — HbA1c 8.4% (worsening trend despite metformin; escalation planned)
+- Hypertension on lisinopril 10mg — BP 136–142/84–90 over past year
+- BMI 28; non-smoker
+- No nephrotoxic agents identified; HCTZ discontinued; ACE inhibitor (lisinopril) already on board
+- No prior nephrology involvement
+
+CLINICAL URGENCY: Routine-urgent — eGFR 55 currently stable but declining trend in context of uncontrolled T2DM warrants timely evaluation.
+
+Please contact [CLINIC PHONE / FAX] with questions.`,
   addressed_gaps: [
-    "Recent CBC provided (Jan 2026: normal)",
-    "Bleeding pattern described in full: frequency, volume, character, duration",
+    "eGFR trend provided: 72 (Apr 2024) → 55 (Oct 2024) — 17-point decline over 12 months, now stable",
+    "Urine ACR: flagged for stat order if not yet resulted — to be attached before final submission",
+    "Clinical context expanded: HbA1c trend, current medications, BP control",
   ],
   confidence: "high",
 };
@@ -621,38 +708,38 @@ const SAFETY_LOOPS = {
   loops: [
     {
       id: "SN01",
-      patient_name: "Margaret Chen",
+      patient_name: "Audie Altenwerth",
       kind: "pending_referral",
-      summary: "Positive FIT (collected 2026-03-28) — no colonoscopy referral sent as of today",
-      suggested_action: "Draft colonoscopy referral to GI — M06 triage already has patient-ready draft message",
-      source_ref: "M06",
+      summary: "CKD progressing to stage 4 (eGFR 18 today) — urgent nephrology referral not yet confirmed sent",
+      suggested_action: "Send urgent nephrology referral after reviewing M13 lab result — creatinine 3.21, eGFR 18 requires same-day action",
+      source_ref: "M13",
       priority: "high",
     },
     {
       id: "SN02",
-      patient_name: "James Wilson",
+      patient_name: "Carmen Wiegand",
       kind: "action_from_note",
-      summary: "Cardiology consult (M07) noted: repeat CBC in 3 months — no recall booked",
-      suggested_action: "Book recall for CBC in ~3 months; also order renal function per consult note",
+      summary: "Cardiology consult (M07) requires: statin uptitration, ramipril start, renal recheck, ECG in 4 weeks",
+      suggested_action: "Extract 4 action items from M07 consult note — note: ramipril deferred until M01 hyperkalemia resolved",
       source_ref: "M07",
       priority: "high",
     },
     {
       id: "SN03",
-      patient_name: "Arjun Mehta",
+      patient_name: "Errol Lehner",
       kind: "missing_followup",
-      summary: "Podiatry referral discussed at last visit (2026-03-10) but never sent",
-      suggested_action: "Generate podiatry referral for diabetic peripheral neuropathy — also monofilament exam overdue",
-      source_ref: "encounter:2026-03-10",
+      summary: "Iron deficiency anaemia (Hgb 9.2, ferritin 7) — iron studies ordered, GI workup not yet initiated",
+      suggested_action: "Recall patient: start iron supplementation, order fecal occult blood or GI workup to identify source",
+      source_ref: "M05",
       priority: "medium",
     },
     {
       id: "SN04",
-      patient_name: "David Okafor",
+      patient_name: "Werner Lueilwitz",
       kind: "pending_referral",
-      summary: "GI referral bounced Feb 2026 — still not resubmitted after 3 months",
-      suggested_action: "Resubmit GI referral (M18) — all required info now available in chart",
-      source_ref: "M18",
+      summary: "Nephrology referral bounced Oct 2025 — resubmission drafted (M06) but not yet confirmed sent",
+      suggested_action: "Review and send resubmitted nephrology referral — confirm urine ACR result before final submission",
+      source_ref: "M06",
       priority: "high",
     },
   ],
@@ -757,21 +844,24 @@ async function seed() {
   const hitCrits = INBOX.filter((i) => i.ground_truth.result_status === "critical" && TRIAGE[i.id].result_status === "critical").length;
   console.log(`  + ${INBOX.length} triage results | critical recall: ${hitCrits}/${crits} | accuracy: ${Math.round((correct/INBOX.length)*100)}%`);
 
-  // ── D. Form fill result for M17 ─────────────────────────────────────────────
-  console.log("\nSeeding form result (M17)…");
-  const { error: formErr } = await db.from("form_results").insert(FORM_M17);
+  // ── D. Form fill result for M14 ─────────────────────────────────────────────
+  console.log("\nSeeding form result (M14)…");
+  const { error: formErr } = await db.from("form_results").insert(FORM_M14);
   if (formErr) console.error("  ✗ Form result:", formErr);
-  else console.log("  + APS-204 form seeded");
+  else console.log("  + APS-204 form (Audie Altenwerth LTD claim) seeded");
 
-  // ── E. Referral result for M18 ──────────────────────────────────────────────
-  console.log("\nSeeding referral result (M18)…");
-  const { error: refErr } = await db.from("referral_results").insert(REFERRAL_M18);
+  // ── E. Referral result for M06 ──────────────────────────────────────────────
+  console.log("\nSeeding referral result (M06)…");
+  const { error: refErr } = await db.from("referral_results").insert(REFERRAL_M06);
   if (refErr) console.error("  ✗ Referral result:", refErr);
-  else console.log("  + GI referral resubmission seeded");
+  else console.log("  + Nephrology referral resubmission (Werner Lueilwitz) seeded");
 
   // ── F. Safety net open loops ────────────────────────────────────────────────
   console.log("\nSeeding safety net loops…");
-  const { error: safetyErr } = await db.from("safety_results").insert(SAFETY_LOOPS);
+  const { error: safetyErr } = await db.from("safety_results").insert({
+    loops_json: SAFETY_LOOPS.loops,
+    generated_at: SAFETY_LOOPS.generated_at,
+  });
   if (safetyErr) console.error("  ✗ Safety results:", safetyErr);
   else console.log(`  + ${SAFETY_LOOPS.loops.length} open loops seeded`);
 
