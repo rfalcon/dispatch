@@ -33,9 +33,9 @@ function SummaryCards({ items }: { items: InboxItem[] }) {
       label: "Review soon",
       value: soon,
       description: "Within 1–3 days",
-      bg: "#fefce8",
-      border: "#fde047",
-      valueColor: "#a16207",
+      bg: "#eff6ff",
+      border: "#93c5fd",
+      valueColor: "#1d4ed8",
     },
     {
       label: "Routine",
