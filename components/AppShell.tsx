@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, createContext, useContext } from "react";
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Task } from "@/types";
@@ -23,10 +23,25 @@ export const TaskContext = createContext<TaskCtx>({
 
 export function useTaskContext() { return useContext(TaskContext); }
 
-// ── Interrupt toggle context ──────────────────────────────────────────────────
+// ── Interrupt control ────────────────────────────────────────────────────────
+// "Don't interrupt" governs how/when the AI surfaces NEW alerts as they
+// arrive — not what's visible in a list the clinician opened on their own.
+// Critical findings always break through; everything else queues silently
+// until focus mode ends, then surfaces as a held digest.
 
-export const InterruptContext = createContext(false);
-export function useInterruptMode() { return useContext(InterruptContext); }
+export interface LiveAlert {
+  id: string;
+  patientName: string;
+  summary: string;
+  urgency: "critical" | "urgent" | "soon" | "routine";
+}
+
+interface NotifyCtx {
+  notify: (alert: LiveAlert) => void;
+}
+
+export const NotificationContext = createContext<NotifyCtx>({ notify: () => {} });
+export function useNotify() { return useContext(NotificationContext).notify; }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -36,6 +51,7 @@ interface Profile {
   role: "admin" | "clinician";
   email: string | null;
   clinic_id: string | null;
+  clinic_name: string | null;
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -44,6 +60,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [noInterrupt, setNoInterrupt] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [toasts, setToasts] = useState<LiveAlert[]>([]);
+  const [heldQueue, setHeldQueue] = useState<LiveAlert[]>([]);
+  const [showHeld, setShowHeld] = useState(false);
 
   useEffect(() => {
     // Ensure profile row exists, then fetch it
@@ -83,6 +102,44 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [refreshTasks]);
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((cur) => cur.filter((t) => t.id !== id));
+  }, []);
+
+  // notify() must have a stable identity — callers schedule it inside
+  // setTimeout closures, and a changing identity (e.g. re-created every time
+  // noInterrupt toggles) would retrigger their effects and cancel those timers
+  // before they fire. Read the live value via a ref instead of a dependency.
+  const noInterruptRef = useRef(noInterrupt);
+  useEffect(() => { noInterruptRef.current = noInterrupt; }, [noInterrupt]);
+
+  const notify = useCallback((alert: LiveAlert) => {
+    // Critical findings always break through, even in focus mode —
+    // a potassium of 6.8 doesn't wait for the clinician's "later".
+    if (noInterruptRef.current && alert.urgency !== "critical") {
+      setHeldQueue((cur) => [...cur, alert]);
+      return;
+    }
+    setToasts((cur) => [...cur, alert]);
+    setTimeout(() => dismissToast(alert.id), 8000);
+  }, [dismissToast]);
+
+  function toggleInterrupt() {
+    setNoInterrupt((v) => {
+      const next = !v;
+      if (v && !next) {
+        // Turning focus mode off — flush anything held back as a digest, not a flood of toasts.
+        setShowHeld(heldQueue.length > 0);
+      }
+      return next;
+    });
+  }
+
+  function clearHeld() {
+    setHeldQueue([]);
+    setShowHeld(false);
+  }
+
   const openCount = tasks.filter((t) => t.status === "open").length;
 
   const navItems = [
@@ -94,7 +151,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TaskContext.Provider value={{ tasks, openCount, addTask, refreshTasks }}>
-      <InterruptContext.Provider value={noInterrupt}>
+      <NotificationContext.Provider value={{ notify }}>
         {/* Top nav */}
         <header style={{
           background: "var(--surface)",
@@ -102,10 +159,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           position: "sticky", top: 0, zIndex: 30,
         }}>
           <div style={{ maxWidth: 900, margin: "0 auto", padding: "0 16px", display: "flex", alignItems: "center", height: 48, gap: 24 }}>
-            {/* Wordmark */}
-            <span style={{ fontWeight: 700, fontSize: 15, color: "var(--brand)", letterSpacing: "-0.02em" }}>
-              Dispatch
-            </span>
+            {/* Wordmark + clinic */}
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+              <span style={{ fontWeight: 700, fontSize: 15, color: "var(--brand)", letterSpacing: "-0.02em" }}>
+                Dispatch
+              </span>
+              {profile?.clinic_name && (
+                <span style={{
+                  fontSize: 12, color: "var(--text-3)", paddingLeft: 8, borderLeft: "1px solid var(--border)",
+                  maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                }}>
+                  {profile.clinic_name}
+                </span>
+              )}
+            </div>
 
             {/* Nav links */}
             <nav style={{ display: "flex", gap: 4 }}>
@@ -155,19 +222,56 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div style={{ flex: 1 }} />
 
             {/* Don't interrupt toggle */}
-            <button
-              onClick={() => setNoInterrupt((v) => !v)}
-              style={{
-                display: "flex", alignItems: "center", gap: 6,
-                padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 500,
-                border: "1px solid var(--border)",
-                background: noInterrupt ? "var(--urgent-bg)" : "var(--surface)",
-                color: noInterrupt ? "var(--urgent-text)" : "var(--text-3)",
-              }}
-              title="Suppress non-critical notifications while you focus"
-            >
-              {noInterrupt ? "⏸ Do not disturb" : "⏸ Don't interrupt"}
-            </button>
+            <div style={{ position: "relative" }}>
+              <button
+                onClick={toggleInterrupt}
+                style={{
+                  display: "flex", alignItems: "center", gap: 6,
+                  padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 500,
+                  border: "1px solid var(--border)",
+                  background: noInterrupt ? "var(--urgent-bg)" : "var(--surface)",
+                  color: noInterrupt ? "var(--urgent-text)" : "var(--text-3)",
+                }}
+                title="Critical alerts always break through. Everything else queues until you turn this off."
+              >
+                {noInterrupt ? "⏸ Do not disturb" : "⏸ Don't interrupt"}
+                {noInterrupt && heldQueue.length > 0 && (
+                  <span style={{
+                    background: "var(--urgent-text)", color: "#fff",
+                    borderRadius: 10, fontSize: 10, fontWeight: 700,
+                    padding: "1px 6px", minWidth: 16, textAlign: "center",
+                  }}>
+                    {heldQueue.length}
+                  </span>
+                )}
+              </button>
+
+              {/* Held-alert digest, shown after focus mode ends */}
+              {showHeld && heldQueue.length > 0 && (
+                <div style={{
+                  position: "absolute", top: "calc(100% + 6px)", right: 0,
+                  width: 300, background: "var(--surface)", border: "1px solid var(--border)",
+                  borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.12)", zIndex: 50,
+                  padding: 10,
+                }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-3)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+                    While you were focused
+                  </div>
+                  {heldQueue.map((a) => (
+                    <div key={a.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
+                      <div style={{ fontSize: 12, fontWeight: 600 }}>{a.patientName}</div>
+                      <div style={{ fontSize: 12, color: "var(--text-2)" }}>{a.summary}</div>
+                    </div>
+                  ))}
+                  <button
+                    onClick={clearHeld}
+                    style={{ marginTop: 8, fontSize: 11, fontWeight: 600, color: "var(--brand)", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+                  >
+                    Dismiss all
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* User + sign out */}
             {profile && (
@@ -204,7 +308,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <main style={{ maxWidth: 900, margin: "0 auto", padding: "24px 16px 80px", minHeight: "calc(100vh - 48px)" }}>
           {children}
         </main>
-      </InterruptContext.Provider>
+
+        {/* Live alert toasts — suppressed for non-critical items while "Don't interrupt" is on */}
+        <div style={{ position: "fixed", bottom: 24, right: 24, display: "flex", flexDirection: "column", gap: 8, zIndex: 100, width: 320 }}>
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              style={{
+                background: "var(--surface)", border: "1px solid var(--border)",
+                borderLeft: `3px solid ${t.urgency === "critical" ? "var(--critical-text)" : "#b45309"}`,
+                borderRadius: 8, padding: "10px 12px", boxShadow: "0 6px 20px rgba(0,0,0,0.14)",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: t.urgency === "critical" ? "var(--critical-text)" : "#b45309", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                  {t.urgency === "critical" ? "Critical result" : "New result"}
+                </span>
+                <button onClick={() => dismissToast(t.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-3)", fontSize: 13, lineHeight: 1, padding: 0 }}>×</button>
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{t.patientName}</div>
+              <div style={{ fontSize: 12, color: "var(--text-2)" }}>{t.summary}</div>
+            </div>
+          ))}
+        </div>
+      </NotificationContext.Provider>
     </TaskContext.Provider>
   );
 }

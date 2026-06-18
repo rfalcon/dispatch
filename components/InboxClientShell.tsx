@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { InboxItem } from "@/types";
 import InboxItemRow from "./InboxItem";
 import PatientDrawer from "./PatientDrawer";
-import { useInterruptMode } from "./AppShell";
+import { useNotify } from "./AppShell";
 
 function SummaryCards({ items }: { items: InboxItem[] }) {
   const critical = items.filter((i) => i.ground_truth?.result_status === "critical").length;
@@ -33,9 +33,9 @@ function SummaryCards({ items }: { items: InboxItem[] }) {
       label: "Review soon",
       value: soon,
       description: "Within 1–3 days",
-      bg: "#fffbf0",
-      border: "#fde68a",
-      valueColor: "#78350f",
+      bg: "#fefce8",
+      border: "#fde047",
+      valueColor: "#a16207",
     },
     {
       label: "Routine",
@@ -76,11 +76,31 @@ function SummaryCards({ items }: { items: InboxItem[] }) {
 
 export default function InboxClientShell({ items }: { items: InboxItem[] }) {
   const [drawerPatient, setDrawerPatient] = useState<{ uuid: string; name: string } | null>(null);
-  const noInterrupt = useInterruptMode();
+  const notify = useNotify();
+  const firedRef = useRef(false);
 
-  const visible = noInterrupt
-    ? items.filter((i) => (i.ground_truth?.urgency ?? "routine") !== "routine")
-    : items;
+  // Demo: simulate two new results landing live — one critical (always breaks
+  // through "Don't interrupt"), one routine-urgency (held while focused).
+  useEffect(() => {
+    if (firedRef.current) return;
+    firedRef.current = true;
+
+    const critical = items.find((i) => i.ground_truth?.result_status === "critical");
+    const soon = items.find((i) => i.ground_truth?.urgency === "soon");
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (soon) {
+      timers.push(setTimeout(() => {
+        notify({ id: `live-${soon.id}`, patientName: soon.patient_name, summary: soon.raw_text.slice(0, 80), urgency: "soon" });
+      }, 6000));
+    }
+    if (critical) {
+      timers.push(setTimeout(() => {
+        notify({ id: `live-${critical.id}`, patientName: critical.patient_name, summary: critical.raw_text.slice(0, 80), urgency: "critical" });
+      }, 14000));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [items, notify]);
 
   return (
     <>
@@ -92,16 +112,14 @@ export default function InboxClientShell({ items }: { items: InboxItem[] }) {
           Inbox
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-3)", margin: "4px 0 0" }}>
-          {noInterrupt
-            ? `${visible.length} of ${items.length} items · routine items hidden`
-            : `${items.length} items · triaged, ranked, and routed by AI`}
+          {items.length} items · triaged, ranked, and routed by AI
         </p>
       </div>
 
       <SummaryCards items={items} />
 
       <div>
-        {visible.map((item) => (
+        {items.map((item) => (
           <InboxItemRow
             key={item.id}
             item={item}
