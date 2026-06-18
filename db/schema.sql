@@ -126,6 +126,8 @@ create table if not exists tasks (
 create table if not exists clinics (
   id         uuid primary key default gen_random_uuid(),
   name       text not null,
+  city       text not null default '',
+  country    text not null default '',
   timezone   text not null default 'America/Toronto',
   created_at timestamptz default now()
 );

@@ -675,7 +675,7 @@ async function seed() {
   await db.from("encounters").delete().neq("id", "00000000-0000-0000-0000-000000000000");
   await db.from("patients").delete().neq("id", "00000000-0000-0000-0000-000000000000");
   // Upsert demo clinic (profiles are NOT reset — linked to real auth users)
-  await db.from("clinics").upsert({ id: DEMO_CLINIC_ID, name: "Ottawa Family Medicine" }, { onConflict: "id" });
+  await db.from("clinics").upsert({ id: DEMO_CLINIC_ID, name: "Ottawa Family Medicine", city: "Ottawa", country: "Canada" }, { onConflict: "id" });
   console.log("  + Clinic: Ottawa Family Medicine");
 
   // ── A. Patients, encounters, appointments, briefs ──────────────────────────
