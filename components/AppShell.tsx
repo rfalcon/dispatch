@@ -136,6 +136,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 );
               })}
+              <a
+                href="/slides.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "flex", alignItems: "center", gap: 6,
+                  padding: "4px 10px", borderRadius: 6, fontSize: 13, fontWeight: 500,
+                  color: "var(--text-2)",
+                  transition: "background 0.1s",
+                }}
+              >
+                About ↗
+              </a>
             </nav>
 
             {/* Spacer */}
