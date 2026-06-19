@@ -19,5 +19,24 @@ export async function POST() {
     if (error) return NextResponse.json({ error: `Failed to clear ${table}: ${error.message}` }, { status: 500 });
   }
 
+  // Visit completion (set via /api/visits) lives on briefs.accepted_actions
+  // rather than a dedicated column — see that route for why. Reset it the
+  // same way: clear the flag on seeded briefs, and drop the placeholder
+  // rows /api/visits creates for appointments that had no seeded brief.
+  const { data: briefs, error: briefsErr } = await db.from("briefs").select("id, brief_json, accepted_actions");
+  if (briefsErr) return NextResponse.json({ error: `Failed to read briefs: ${briefsErr.message}` }, { status: 500 });
+
+  for (const b of briefs ?? []) {
+    if (!b.accepted_actions || Object.keys(b.accepted_actions).length === 0) continue;
+
+    const topics = (b.brief_json as { topics?: unknown[] } | null)?.topics ?? [];
+    if (topics.length === 0) {
+      // Placeholder brief synthesized by /api/visits — nothing to keep.
+      await db.from("briefs").delete().eq("id", b.id);
+    } else {
+      await db.from("briefs").update({ accepted_actions: {} }).eq("id", b.id);
+    }
+  }
+
   return NextResponse.json({ ok: true });
 }
