@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dispatch — Judge Demo Walkthrough</title>
+<style>
+  :root {
+    --brand: #1a6b5a;
+    --brand-light: #e8f4f1;
+    --bg: #f5f5f0;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --text-2: #444444;
+    --text-3: #888888;
+    --border: #e0e0d8;
+    --critical: #b91c1c;
+    --critical-bg: #fef2f2;
+    --urgent: #92400e;
+    --urgent-bg: #fffbeb;
+    --soon-bg: #eff6ff;
+    --soon: #1d4ed8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .wrap { max-width: 880px; margin: 0 auto; padding: 56px 24px 120px; }
+
+  header.page-head {
+    margin-bottom: 48px;
+  }
+
+  .label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--brand);
+    margin-bottom: 14px;
+  }
+
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(32px, 5vw, 48px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+  }
+
+  header.page-head p {
+    font-size: 16px;
+    color: var(--text-2);
+    max-width: 620px;
+  }
+
+  .progress-rail {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(245,245,240,0.92);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+    margin-bottom: 8px;
+  }
+
+  .progress-rail .inner {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .progress-rail a {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    text-decoration: none;
+    padding: 5px 10px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+
+  .progress-rail a:hover { color: var(--brand); border-color: var(--brand); }
+
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px 36px;
+    margin-bottom: 22px;
+    position: relative;
+  }
+
+  .step-num {
+    position: absolute;
+    top: -16px;
+    left: 32px;
+    background: var(--brand);
+    color: #fff;
+    font-family: Georgia, serif;
+    font-weight: 700;
+    font-size: 14px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  }
+
+  .step .kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 6px;
+  }
+
+  .step h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+  }
+
+  .step .say {
+    background: var(--brand-light);
+    border-left: 3px solid var(--brand);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    margin: 14px 0;
+    font-size: 14px;
+    color: var(--text);
+    font-style: italic;
+  }
+
+  .step .say::before {
+    content: "💬 Say: ";
+    font-style: normal;
+    font-weight: 700;
+    color: var(--brand);
+  }
+
+  .do-list { list-style: none; margin: 10px 0 4px; }
+  .do-list li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 14px;
+    color: var(--text-2);
+    margin-bottom: 9px;
+  }
+  .do-list .icon {
+    flex-shrink: 0;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--brand-light);
+    color: var(--brand);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 1px;
+  }
+
+  .watch {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--text-3);
+    border-top: 1px dashed var(--border);
+    padding-top: 12px;
+  }
+  .watch b { color: var(--text); font-weight: 700; }
+
+  .tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-right: 6px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .tag.critical { background: var(--critical-bg); color: var(--critical); border: 1px solid #fecaca; }
+  .tag.urgent   { background: var(--urgent-bg); color: var(--urgent); border: 1px solid #fcd34d; }
+  .tag.soon     { background: var(--soon-bg); color: var(--soon); border: 1px solid #93c5fd; }
+  .tag.feature  { background: #f3f0ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+
+  .timing {
+    position: absolute;
+    top: 32px;
+    right: 36px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-3);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 3px 10px;
+  }
+
+  section.divider {
+    text-align: center;
+    padding: 28px 0 18px;
+  }
+  section.divider .label { justify-content: center; display: inline-block; }
+  section.divider h3 {
+    font-family: Georgia, serif;
+    font-size: 18px;
+    color: var(--text-3);
+    font-weight: 600;
+  }
+
+  .closing {
+    background: var(--brand);
+    color: #fff;
+    border-radius: 14px;
+    padding: 36px 36px;
+    margin-top: 32px;
+  }
+  .closing .label { color: rgba(255,255,255,0.7); }
+  .closing h2 { font-family: Georgia, serif; font-size: 24px; margin-bottom: 12px; color: #fff; }
+  .closing p { color: rgba(255,255,255,0.88); font-size: 14px; margin-bottom: 8px; }
+  .closing ul { list-style: none; margin-top: 10px; }
+  .closing li { font-size: 14px; color: rgba(255,255,255,0.92); margin-bottom: 6px; padding-left: 16px; position: relative; }
+  .closing li::before { content: "—"; position: absolute; left: 0; opacity: 0.6; }
+
+  .credentials {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 28px;
+    font-size: 13px;
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .credentials code {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 12.5px;
+  }
+
+  @media print {
+    .progress-rail { display: none; }
+    .step { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-rail">
+  <div class="inner">
+    <a href="#s1">1 · Inbox</a>
+    <a href="#s2">2 · Triage card</a>
+    <a href="#s3">3 · Approve/escalate</a>
+    <a href="#s4">4 · Patient drawer</a>
+    <a href="#s5">5 · DND toggle</a>
+    <a href="#s6">6 · Live alert</a>
+    <a href="#s7">7 · Held digest</a>
+    <a href="#s8">8 · Safety net</a>
+    <a href="#s9">9 · Rule engine</a>
+    <a href="#s10">10 · Task queue</a>
+    <a href="#s11">11 · Search/filter</a>
+    <a href="#s12">12 · Clinic + roles</a>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="page-head">
+    <div class="label">Demo script · ~8 minutes</div>
+    <h1>Dispatch — judge walkthrough</h1>
+    <p>A step-by-step path through every feature, in the order that tells the best story: triage → control over interruptions → the safety net underneath the AI → auditability. Each step has what to click and what to say out loud.</p>
+  </header>
+
+  <div class="credentials">
+    <div><b>Login</b><br><code>dispatch_demo@dispatch.app</code> / <code>dispatch</code></div>
+    <div><b>URL</b><br>localhost dev server, route <code>/</code> (Inbox)</div>
+    <div><b>Tip</b><br>Open this guide on a second monitor/tab so you can glance down while screen-sharing the app.</div>
+  </div>
+
+  <section id="s1" class="step">
+    <div class="step-num">1</div>
+    <div class="timing">~30s</div>
+    <div class="kicker">Landing</div>
+    <h2>The Inbox — triage at a glance</h2>
+    <p>Land on <code>/</code> after login. Point at the four summary cards (Critical / Urgent / Review soon / Routine) before scrolling to the list.</p>
+    <div class="say">Every incoming result — labs, imaging, referral replies — lands here. The AI has already triaged and ranked all of it before a human ever opens it.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Note the four colored counts up top — each is a distinct hue (red / amber / blue / gray), not just a shade of the same color, so urgency is readable in half a second.</li>
+      <li><span class="icon">✓</span>Scroll the list once to show items are pre-ranked, most urgent first.</li>
+    </ul>
+    <div class="watch"><b>Watch for:</b> if "Review soon" and "Urgent" still look the same color, hard refresh — that fix landed recently.</div>
+  </section>
+
+  <section id="s2" class="step">
+    <div class="step-num">2</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Inbox → detail</div>
+    <h2>Open an item — AI triage in real time</h2>
+    <span class="tag feature">AI Classification</span>
+    <p>Click into any inbox item (pick one that isn't critical, save that for step 9).</p>
+    <div class="say">When I open this, Dispatch is calling Claude live to classify it — urgency, a plain-language summary, and a proposed next action. Nothing here is pre-canned.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Point out the confidence badge next to the AI's output.</li>
+      <li><span class="icon">✓</span>Highlight the editable proposed-action textarea — the AI drafts the action, the clinician owns the final wording.</li>
+    </ul>
+  </section>
+
+  <section id="s3" class="step">
+    <div class="step-num">3</div>
+    <div class="timing">~30s</div>
+    <div class="kicker">Inbox → detail</div>
+    <h2>Approve & file, or escalate</h2>
+    <p>Edit the proposed action text slightly, then click <b>Approve & file</b>.</p>
+    <div class="say">The clinician stays in the loop on every single item — approve, edit, or escalate. Nothing auto-closes itself.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Mention this creates an auditable task behind the scenes — segue line for step 10.</li>
+    </ul>
+  </section>
+
+  <section id="s4" class="step">
+    <div class="step-num">4</div>
+    <div class="timing">~30s</div>
+    <div class="kicker">Inbox</div>
+    <h2>Patient drawer — context without leaving the queue</h2>
+    <span class="tag feature">Context drawer</span>
+    <p>Click a patient's name to slide open the patient drawer.</p>
+    <div class="say">Clinicians don't need to break flow to pull up a chart — relevant history opens right alongside the queue.</div>
+  </section>
+
+  <section id="s5" class="step">
+    <div class="step-num">5</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Top nav</div>
+    <h2>"Do not disturb" — controlling interruptions, not visibility</h2>
+    <span class="tag feature">Interruption control</span>
+    <p>Point at the toggle switch in the top-right of the nav bar. Click it on.</p>
+    <div class="say">This is the most important distinction in the whole app: Do Not Disturb doesn't hide anything from the list — every item is still right there if you go looking. What it controls is whether the AI is allowed to <i>interrupt you</i> with a new alert as results land live.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Note the slider knob animates from gray/left to amber/right — state is unambiguous without reading text.</li>
+      <li><span class="icon">✓</span>Hover to show the tooltip: "Critical alerts always break through. Everything else queues until you turn this off."</li>
+    </ul>
+  </section>
+
+  <section id="s6" class="step">
+    <div class="step-num">6</div>
+    <div class="timing">~30s</div>
+    <div class="kicker">Live demo, ~6s after page load</div>
+    <h2>A live result lands while DND is off</h2>
+    <p>With DND still <i>off</i>, wait — a simulated "review soon" result toast slides in from the bottom-right around 6 seconds after the inbox first loaded.</p>
+    <div class="say">This is what a normal new-result notification looks like — non-intrusive, auto-dismissing, doesn't block anything.</div>
+    <div class="watch"><b>Timing note:</b> the demo fires two simulated live alerts: a "soon" one at ~6s and a "critical" one at ~14s after the Inbox page mounts. Toasts auto-dismiss after 8s — if you're slow getting here, refresh the Inbox to re-trigger them.</div>
+  </section>
+
+  <section id="s7" class="step">
+    <div class="step-num">7</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Top nav</div>
+    <h2>Turn DND on — watch a critical alert still break through</h2>
+    <p>Click the toggle back to <b>on</b>. Refresh the Inbox page to re-arm the simulated alerts, then wait ~14s.</p>
+    <div class="say">Now I'm in focus mode. Watch — a routine alert won't interrupt me at all, it just queues silently. But if something truly critical comes in, like a dangerous potassium level, it breaks through regardless. The AI doesn't get to decide that I should be left alone for a true emergency.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>The "soon" alert produces no toast — instead the badge counter on the DND switch increments.</li>
+      <li><span class="icon">✓</span>The critical alert still pops a toast even though DND is on — point this out explicitly.</li>
+    </ul>
+  </section>
+
+  <section id="s8" class="step">
+    <div class="step-num">8</div>
+    <div class="timing">~30s</div>
+    <div class="kicker">Top nav</div>
+    <h2>The held digest — nothing is ever silently dropped</h2>
+    <p>Click the toggle off again. A small dropdown appears: "While you were focused."</p>
+    <div class="say">Anything held back during focus mode doesn't vanish — it surfaces as a digest the moment I turn focus mode off, so I can catch up in one glance instead of getting flooded one alert at a time.</div>
+  </section>
+
+  <section id="s9" class="step">
+    <div class="step-num">9</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Nav → Safety net</div>
+    <h2>Safety net page — open loops the AI is tracking</h2>
+    <span class="tag feature">Open-loop detection</span>
+    <p>Click <b>Safety net</b> in the nav.</p>
+    <div class="say">Beyond the inbox, Dispatch is also watching for things that fall through the cracks — referrals that never got a reply, follow-ups nobody scheduled. Each one routes into the same task queue when I click Queue task.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Click "Queue task ▸" on one open loop to show it land in the queue.</li>
+    </ul>
+  </section>
+
+  <section id="s10" class="step">
+    <div class="step-num">10</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Inbox detail (critical item)</div>
+    <h2>The rule engine — a deterministic backstop under the AI</h2>
+    <span class="tag critical">Safety-critical</span>
+    <p>Go back to the Inbox and open the critical item you skipped in step 2 (e.g. one mentioning potassium, INR, or a spiculated nodule).</p>
+    <div class="say">This is the layer judges should care about most: underneath the AI is a hardcoded rule engine — plain regex checks for potassium ≥ 6, warfarin plus a dangerously high INR, suspicious lung nodules, declined referrals. It always runs, after the AI, and it can override the AI's call. If the AI ever misses or downplays one of these, the rule engine still escalates it.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Point at the red "Safety rule" badge on the item — that's the deterministic layer firing, not the LLM.</li>
+      <li><span class="icon">✓</span>Note there's no way to dismiss a rule-triggered flag — only approve/file or escalate. That's intentional: it's a backstop, not a suggestion.</li>
+    </ul>
+  </section>
+
+  <section id="s11" class="step">
+    <div class="step-num">11</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Nav → Tasks</div>
+    <h2>Task queue — the audit trail, searchable and filterable</h2>
+    <span class="tag feature">Search & filter</span>
+    <p>Click <b>Tasks</b> in the nav.</p>
+    <div class="say">Every action anyone takes — approve, escalate, queue from safety net — creates an auditable task here. Nothing is just a click that disappears.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Type a patient name or keyword into the search box — list filters live.</li>
+      <li><span class="icon">✓</span>Use the "kind" dropdown (Triage / Form / Referral / Safety net / Consult) and the "assignee" dropdown (MD / nurse / MOA) to narrow further.</li>
+      <li><span class="icon">✓</span>Click "Clear" to reset, then mark a task <b>✓ Done</b> or <b>⏸</b> snooze to show status transitions.</li>
+    </ul>
+  </section>
+
+  <section id="s12" class="step">
+    <div class="step-num">12</div>
+    <div class="timing">~20s</div>
+    <div class="kicker">Top nav</div>
+    <h2>Clinic identity & role-based access</h2>
+    <p>Point at the clinic name shown next to the Dispatch wordmark in the top-left, and the "Admin" badge next to the signed-in user if applicable.</p>
+    <div class="say">This is built multi-tenant from day one — every profile is scoped to a clinic, and admins get an extra nav item for clinic-wide oversight that regular clinicians don't see.</div>
+  </section>
+
+  <div class="closing">
+    <div class="label">Closing line</div>
+    <h2>The pitch in one breath</h2>
+    <p>Dispatch doesn't just summarize results faster — it changes how interruptions work for clinicians, and it never lets the AI be the last line of defense on a safety-critical finding.</p>
+    <ul>
+      <li>AI triage on every incoming result, with an editable, approvable action — not autonomous action.</li>
+      <li>"Do not disturb" controls interruption timing, not list visibility — critical findings always break through.</li>
+      <li>A hardcoded, deterministic rule engine runs after the AI on every item and can override it — a backstop the model can't talk itself out of.</li>
+      <li>Every clinician action becomes an auditable, searchable, filterable task.</li>
+    </ul>
+  </div>
+
+</div>
+</body>
+</html>
