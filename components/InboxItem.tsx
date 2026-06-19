@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { InboxItem, TriageResult, TriageState } from "@/types";
+import type { InboxItem, TriageResult, TriageState, TaskAssignee } from "@/types";
 import ConfidenceBadge from "./ConfidenceBadge";
 import { useTaskContext } from "./AppShell";
 
@@ -11,17 +11,23 @@ const URGENCY_DOT: Record<string, { color: string; label: string }> = {
   routine: { color: "var(--text-3)",        label: "○" },
 };
 
-const DISPOSITION_ACTION: Record<string, { label: string; kind: "primary" | "form" | "referral" | "refer" }> = {
-  escalate:           { label: "Escalate ▸", kind: "primary" },
-  fill_form:          { label: "Fill form ▸", kind: "form" },
-  resubmit_referral:  { label: "Resubmit ▸", kind: "referral" },
-  draft_referral:     { label: "Refer ▸", kind: "refer" },
-  recall_patient:     { label: "Recall patient ▸", kind: "primary" },
-  draft_message:      { label: "Send message ▸", kind: "primary" },
-  create_task:        { label: "Create task ▸", kind: "primary" },
-  forward:            { label: "Forward ▸", kind: "primary" },
-  file:               { label: "File ▸", kind: "primary" },
-};
+// Each disposition maps to a distinct action — different verb, different
+// default assignee, different task shape — instead of every non-special-cased
+// disposition collapsing into the same generic "Approve & file".
+function dispositionLabel(disposition: string, isCritical: boolean): string {
+  switch (disposition) {
+    case "escalate":          return isCritical ? "Call patient now ▸" : "Escalate to MD review ▸";
+    case "recall_patient":    return "Book call ▸";
+    case "draft_message":     return "Send message ▸";
+    case "create_task":       return "Create task ▸";
+    case "forward":           return "Forward ▸";
+    case "draft_referral":    return "Draft referral ▸";
+    case "fill_form":         return "Fill form ▸";
+    case "resubmit_referral": return "Resubmit referral ▸";
+    case "file":              return "File ▸";
+    default:                  return "Approve & file ▸";
+  }
+}
 
 export default function InboxItemRow({
   item,
@@ -41,6 +47,7 @@ export default function InboxItemRow({
   const [referralResult, setReferralResult] = useState<Record<string, unknown> | null>(null);
   const [actionEdit, setActionEdit] = useState("");
   const [triageError, setTriageError] = useState("");
+  const [forwardTo, setForwardTo] = useState("");
   const { addTask, refreshTasks } = useTaskContext();
 
   async function loadTriage() {
@@ -69,12 +76,15 @@ export default function InboxItemRow({
     }
   }
 
-  async function handleAction(decision: "actioned" | "escalated" | "snoozed") {
+  async function handleAction(
+    decision: "actioned" | "escalated" | "snoozed",
+    overrides?: { assignee?: TaskAssignee; title?: string },
+  ) {
     if (!triage) return;
 
-    const title = decision === "escalated"
+    const title = overrides?.title ?? (decision === "escalated"
       ? `Escalate: ${triage.one_line_summary}`
-      : `Action: ${triage.one_line_summary}`;
+      : `Action: ${triage.one_line_summary}`);
 
     await fetch("/api/actions", {
       method: "POST",
@@ -86,7 +96,7 @@ export default function InboxItemRow({
         patientName: item.patient_name,
         title,
         body: actionEdit,
-        assignee: "MD",
+        assignee: overrides?.assignee ?? "MD",
         confidence: triage.confidence,
         sourceKind: "triage",
         patientUuid: item.patient_uuid ?? null,
@@ -96,6 +106,49 @@ export default function InboxItemRow({
     setTriageState(decision);
     onResolved?.(item.id, decision);
     await refreshTasks();
+  }
+
+  // File has nothing to act on — resolve the item without creating a task,
+  // same as form-fill/referral-resubmit but with no task at all.
+  async function handleFile() {
+    await recordResolution("actioned");
+  }
+
+  // Dispatches to the right action for the item's disposition. Each branch
+  // gives the resulting task a distinct verb and default assignee so the
+  // Tasks queue stops looking like one generic "approve & file" bucket.
+  async function runDispositionAction(disposition: string) {
+    if (!triage) return;
+    switch (disposition) {
+      case "fill_form":
+        return handleFillForm();
+      case "resubmit_referral":
+        return handleResubmitReferral();
+      case "file":
+        return handleFile();
+      case "escalate": {
+        const critical = triage.result_status === "critical";
+        return handleAction("escalated", {
+          assignee: "MD",
+          title: `${critical ? "Call patient" : "Escalate"}: ${triage.one_line_summary}`,
+        });
+      }
+      case "recall_patient":
+        return handleAction("actioned", { assignee: "MOA", title: `Book call: ${triage.one_line_summary}` });
+      case "draft_message":
+        return handleAction("actioned", { assignee: "MOA", title: `Send message: ${triage.one_line_summary}` });
+      case "create_task":
+        return handleAction("actioned", { assignee: "nurse", title: `Follow up: ${triage.one_line_summary}` });
+      case "draft_referral":
+        return handleAction("actioned", { assignee: "MD", title: `Draft referral: ${triage.one_line_summary}` });
+      case "forward":
+        return handleAction("actioned", {
+          assignee: "MD",
+          title: `Forward${forwardTo.trim() ? ` to ${forwardTo.trim()}` : ""}: ${triage.one_line_summary}`,
+        });
+      default:
+        return handleAction("actioned", { assignee: "MD", title: `Action: ${triage.one_line_summary}` });
+    }
   }
 
   async function recordResolution(decision: "actioned" | "escalated" | "snoozed") {
@@ -254,15 +307,14 @@ export default function InboxItemRow({
           )}
 
           {/* Quick action chip */}
-          {triage && !isDone && DISPOSITION_ACTION[triage.disposition] && (
+          {triage && !isDone && (
             <span
               role="button"
               onClick={async (e) => {
                 e.stopPropagation();
-                const disp = triage.disposition;
-                if (disp === "fill_form") await handleFillForm();
-                else if (disp === "resubmit_referral") await handleResubmitReferral();
-                else await handleAction(disp === "escalate" ? "escalated" : "actioned");
+                // Forward needs a recipient first — expand instead of firing.
+                if (triage.disposition === "forward") { setExpanded(true); return; }
+                await runDispositionAction(triage.disposition);
               }}
               style={{
                 fontSize: 11, fontWeight: 700,
@@ -271,7 +323,7 @@ export default function InboxItemRow({
                 color: "#fff",
               }}
             >
-              {DISPOSITION_ACTION[triage.disposition].label}
+              {dispositionLabel(triage.disposition, triage.result_status === "critical")}
             </span>
           )}
 
@@ -372,26 +424,35 @@ export default function InboxItemRow({
             </div>
           )}
 
+          {/* Forward needs a recipient before it can fire */}
+          {!isDone && triage.disposition === "forward" && (
+            <input
+              type="text"
+              value={forwardTo}
+              onChange={(e) => setForwardTo(e.target.value)}
+              placeholder="Forward to (e.g. Dr. Singh, ENT)…"
+              style={{
+                width: "100%", marginTop: 10, padding: "7px 10px",
+                border: "1px solid var(--border)", borderRadius: 6,
+                fontSize: 13, color: "var(--text)", background: "var(--bg)",
+              }}
+            />
+          )}
+
           {/* Action buttons */}
           {!isDone && (
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-              {triage.disposition === "escalate" ? (
-                <button onClick={() => handleAction("escalated")} style={btnStyle("critical")}>
-                  ↑ Escalate
-                </button>
-              ) : triage.disposition === "fill_form" ? (
-                <button onClick={handleFillForm} style={btnStyle("primary")}>
-                  Fill form ▸
-                </button>
-              ) : triage.disposition === "resubmit_referral" ? (
-                <button onClick={handleResubmitReferral} style={btnStyle("primary")}>
-                  Resubmit referral ▸
-                </button>
-              ) : (
-                <button onClick={() => handleAction("actioned")} style={btnStyle("primary")}>
-                  ✓ Approve & file
-                </button>
-              )}
+              <button
+                onClick={() => runDispositionAction(triage.disposition)}
+                disabled={triage.disposition === "forward" && !forwardTo.trim()}
+                style={{
+                  ...btnStyle(triage.disposition === "escalate" ? "critical" : "primary"),
+                  opacity: triage.disposition === "forward" && !forwardTo.trim() ? 0.5 : 1,
+                  cursor: triage.disposition === "forward" && !forwardTo.trim() ? "default" : "pointer",
+                }}
+              >
+                {dispositionLabel(triage.disposition, triage.result_status === "critical")}
+              </button>
               <button onClick={() => handleAction("snoozed")} style={btnStyle("ghost")}>
                 ⏸ Snooze
               </button>
