@@ -158,7 +158,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const openCount = tasks.filter((t) => t.status === "open").length;
 
   const navItems = [
-    { href: "/today", label: "Today" },
+    { href: "/visits", label: "Visits" },
     { href: "/", label: "Inbox" },
     { href: "/safety", label: "Safety net" },
     { href: "/tasks", label: "Tasks", badge: openCount > 0 ? openCount : null },

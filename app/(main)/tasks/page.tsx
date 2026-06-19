@@ -10,7 +10,7 @@ const KIND_LABEL: Record<string, string> = {
   form:     "Form",
   referral: "Referral",
   safety:   "Safety net",
-  consult:  "Consult",
+  consult:  "Visit",
 };
 
 const ASSIGNEE_COLOR: Record<string, string> = {
