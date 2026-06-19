@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Brief, Patient } from "@/types";
-import BriefTopics from "./BriefTopics";
+import BriefTopics, { openThreadCount } from "./BriefTopics";
 import ConfidenceBadge from "./ConfidenceBadge";
 import { useTaskContext } from "./AppShell";
 
@@ -13,11 +13,6 @@ export interface ScheduleEntry {
   patient: Patient;
   brief: Brief | null;
   complete: boolean;
-}
-
-function openThreadCount(brief: Brief | null): number {
-  if (!brief) return 0;
-  return brief.topics.reduce((n, t) => n + t.open_threads.length, 0);
 }
 
 export default function VisitsClientShell({ schedule, dateLabel }: { schedule: ScheduleEntry[]; dateLabel: string }) {
