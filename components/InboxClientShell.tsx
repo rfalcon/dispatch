@@ -75,6 +75,25 @@ function SummaryCards({ items }: { items: InboxItem[] }) {
 }
 
 type Decision = "actioned" | "escalated" | "snoozed";
+type UrgencyFilter = "critical" | "urgent" | "soon" | "routine";
+
+const CHANNEL_LABEL: Record<string, string> = {
+  lab_feed: "Lab feed",
+  fax: "Fax",
+  portal_message: "Portal message",
+};
+
+const URGENCY_LABEL: Record<UrgencyFilter, string> = {
+  critical: "Critical",
+  urgent: "Urgent",
+  soon: "Review soon",
+  routine: "Routine",
+};
+
+function itemUrgencyFilter(item: InboxItem): UrgencyFilter {
+  if (item.ground_truth?.result_status === "critical") return "critical";
+  return (item.ground_truth?.urgency as UrgencyFilter) ?? "routine";
+}
 
 export default function InboxClientShell({
   items,
@@ -86,6 +105,9 @@ export default function InboxClientShell({
   const [drawerPatient, setDrawerPatient] = useState<{ uuid: string; name: string } | null>(null);
   const [resolvedMap, setResolvedMap] = useState<Record<string, Decision>>(decisions);
   const [showResolved, setShowResolved] = useState(false);
+  const [query, setQuery] = useState("");
+  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter | "all">("all");
+  const [channelFilter, setChannelFilter] = useState<string>("all");
   const notify = useNotify();
   const firedRef = useRef(false);
 
@@ -93,10 +115,30 @@ export default function InboxClientShell({
     setResolvedMap((cur) => ({ ...cur, [itemId]: decision }));
   }
 
+  const channelOptions = Array.from(new Set(items.map((i) => i.channel))).sort();
+
+  const filtered = items.filter((i) => {
+    if (urgencyFilter !== "all" && itemUrgencyFilter(i) !== urgencyFilter) return false;
+    if (channelFilter !== "all" && i.channel !== channelFilter) return false;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      i.patient_name.toLowerCase().includes(q) ||
+      i.sender.toLowerCase().includes(q) ||
+      i.raw_text.toLowerCase().includes(q)
+    );
+  });
+
+  const hasFilters = query.trim() !== "" || urgencyFilter !== "all" || channelFilter !== "all";
+
   // Snoozed items stay visible (deprioritized) — only actioned/escalated
   // items actually leave the active queue, same as marking a task done.
-  const activeItems = items.filter((i) => resolvedMap[i.id] !== "actioned" && resolvedMap[i.id] !== "escalated");
-  const resolvedItems = items.filter((i) => resolvedMap[i.id] === "actioned" || resolvedMap[i.id] === "escalated");
+  const activeItems = filtered.filter((i) => resolvedMap[i.id] !== "actioned" && resolvedMap[i.id] !== "escalated");
+  const resolvedItems = filtered.filter((i) => resolvedMap[i.id] === "actioned" || resolvedMap[i.id] === "escalated");
+
+  // Summary cards reflect the unfiltered active queue so the overview counts
+  // stay stable while the list below is narrowed by search/filters.
+  const unfilteredActiveItems = items.filter((i) => resolvedMap[i.id] !== "actioned" && resolvedMap[i.id] !== "escalated");
 
   // Demo: simulate two new results landing live — one critical (always breaks
   // through "Don't interrupt"), one routine-urgency (held while focused).
@@ -132,12 +174,55 @@ export default function InboxClientShell({
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-3)", margin: "4px 0 0" }}>
           {activeItems.length} active
+          {hasFilters && ` of ${unfilteredActiveItems.length}`}
           {resolvedItems.length > 0 && ` · ${resolvedItems.length} resolved`}
           {" "}· triaged, ranked, and routed by AI
         </p>
       </div>
 
-      <SummaryCards items={activeItems} />
+      <SummaryCards items={unfilteredActiveItems} />
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search patient, sender, or content…"
+          style={{
+            flex: "1 1 220px", minWidth: 0, padding: "7px 10px",
+            border: "1px solid var(--border)", borderRadius: 6,
+            fontSize: 13, color: "var(--text)", background: "var(--surface)",
+          }}
+        />
+        <select
+          value={urgencyFilter}
+          onChange={(e) => setUrgencyFilter(e.target.value as UrgencyFilter | "all")}
+          style={{ padding: "7px 8px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 13, background: "var(--surface)", color: "var(--text)" }}
+        >
+          <option value="all">All urgencies</option>
+          {(Object.keys(URGENCY_LABEL) as UrgencyFilter[]).map((u) => (
+            <option key={u} value={u}>{URGENCY_LABEL[u]}</option>
+          ))}
+        </select>
+        <select
+          value={channelFilter}
+          onChange={(e) => setChannelFilter(e.target.value)}
+          style={{ padding: "7px 8px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 13, background: "var(--surface)", color: "var(--text)" }}
+        >
+          <option value="all">All sources</option>
+          {channelOptions.map((c) => (
+            <option key={c} value={c}>{CHANNEL_LABEL[c] ?? c.replace(/_/g, " ")}</option>
+          ))}
+        </select>
+        {hasFilters && (
+          <button
+            onClick={() => { setQuery(""); setUrgencyFilter("all"); setChannelFilter("all"); }}
+            style={{ fontSize: 12, fontWeight: 600, color: "var(--brand)", background: "none", border: "none", cursor: "pointer", padding: "4px 2px" }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
 
       <div>
         {activeItems.map((item) => (
@@ -151,7 +236,9 @@ export default function InboxClientShell({
         ))}
         {activeItems.length === 0 && (
           <div style={{ color: "var(--text-3)", fontSize: 13, padding: "32px 0", textAlign: "center" }}>
-            Inbox clear — everything's been actioned or escalated.
+            {hasFilters
+              ? "No inbox items match your search or filters."
+              : "Inbox clear — everything's been actioned or escalated."}
           </div>
         )}
       </div>
