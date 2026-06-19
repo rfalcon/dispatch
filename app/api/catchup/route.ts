@@ -41,23 +41,64 @@ export async function POST(request: Request) {
   const { data: patient } = await db.from("patients").select("*").eq("id", patientId).single();
   if (!patient) return NextResponse.json({ error: "Patient not found" }, { status: 404 });
 
-  // Look for a brief on today's appointment if one exists
-  const today = new Date().toISOString().split("T")[0];
-  const { data: todayAppt } = await db
+  // Use the most recent appointment with a cached brief, regardless of its
+  // date — gating on visit_date === today made every seeded brief expire the
+  // day after it was seeded, forcing a live API call (and a 503 without a
+  // key) for a patient that already has perfectly good context on file.
+  const { data: appts } = await db
     .from("appointments")
     .select("id")
     .eq("patient_id", patientId)
-    .eq("visit_date", today)
-    .single();
+    .order("visit_date", { ascending: false });
 
-  if (todayAppt) {
-    const { data: cached } = await db.from("briefs").select("*").eq("appointment_id", todayAppt.id).single();
+  if (appts && appts.length > 0) {
+    const { data: cached } = await db
+      .from("briefs")
+      .select("*")
+      .in("appointment_id", appts.map((a) => a.id))
+      .order("generated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     if (cached) return NextResponse.json({ brief: cached.brief_json, briefId: cached.id, cached: true });
   }
 
-  // No appointment today — generate an ad-hoc brief from encounter history
+  // No cached brief on file — generate fresh. With no AI key configured,
+  // fall back to a deterministic summary built from raw encounter notes
+  // instead of failing outright.
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return NextResponse.json({ brief: await fallbackBrief(db, patientId), briefId: null, cached: false });
+  }
+
   const fakeAppt = { id: null, agenda: "inbox review — no scheduled visit today", patient };
   return generateBrief(db, fakeAppt as Parameters<typeof generateBrief>[1], null, patientId);
+}
+
+// Deterministic, no-AI brief used when ANTHROPIC_API_KEY isn't configured —
+// keeps the patient drawer useful in local/demo setups without a live key.
+async function fallbackBrief(db: ReturnType<typeof createSupabaseServiceClient>, patientId: string): Promise<Brief> {
+  const { data: encounters } = await db
+    .from("encounters")
+    .select("date, source, note")
+    .eq("patient_id", patientId)
+    .order("date", { ascending: false })
+    .limit(5);
+
+  if (!encounters || encounters.length === 0) {
+    return { topics: [], also_worth_noting: ["No encounter history on file for this patient."] };
+  }
+
+  return {
+    topics: [{
+      topic: "Recent encounter history",
+      last_touchpoint: `${encounters[0].date} · ${encounters[0].source}`,
+      story_so_far: encounters[0].note,
+      tried: [],
+      open_threads: [],
+      suggested_actions: [],
+      sources: encounters.map((e: { date: string }) => e.date),
+    }],
+    also_worth_noting: ["AI summarization unavailable — showing raw encounter notes instead."],
+  };
 }
 
 async function generateBrief(

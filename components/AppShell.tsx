@@ -63,6 +63,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<LiveAlert[]>([]);
   const [heldQueue, setHeldQueue] = useState<LiveAlert[]>([]);
   const [showHeld, setShowHeld] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  async function handleResetDemo() {
+    if (!window.confirm("Reset the demo? This clears all triage actions, filed tasks, and form/referral results so the inbox looks fresh again. Patient records and seed data are untouched.")) {
+      return;
+    }
+    setResetting(true);
+    try {
+      await fetch("/api/reset-demo", { method: "POST" });
+      router.refresh();
+      window.location.reload();
+    } finally {
+      setResetting(false);
+    }
+  }
 
   useEffect(() => {
     // Ensure profile row exists, then fetch it
@@ -303,6 +318,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <span style={{ fontSize: 12, color: "var(--text-3)", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {profile.full_name ?? profile.email}
                 </span>
+                <button
+                  onClick={handleResetDemo}
+                  disabled={resetting}
+                  title="Clear all triage actions, tasks, and form/referral results — restores the demo to a fresh state"
+                  style={{
+                    fontSize: 12, fontWeight: 600, color: "var(--text-3)",
+                    padding: "3px 8px", borderRadius: 5, border: "1px solid var(--border)",
+                    background: "var(--surface)", cursor: resetting ? "default" : "pointer",
+                    opacity: resetting ? 0.6 : 1,
+                  }}
+                >
+                  {resetting ? "Resetting…" : "↺ Reset demo"}
+                </button>
                 <button
                   onClick={handleSignOut}
                   style={{
