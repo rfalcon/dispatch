@@ -1,5 +1,13 @@
 import type { Brief } from "@/types";
 
+// Shared by VisitsClientShell (client) and the admin summary page (server) —
+// kept here, a plain non-"use client" module, so server components can call
+// it directly without pulling in VisitsClientShell's client bundle.
+export function openThreadCount(brief: Brief | null): number {
+  if (!brief) return 0;
+  return brief.topics.reduce((n, t) => n + t.open_threads.length, 0);
+}
+
 // Shared with PatientDrawer — same rendering for a catch-up brief's topics
 // and flags, used both reactively (inbox patient context) and proactively
 // (pre-visit schedule).

@@ -502,6 +502,12 @@
       <div class="card r"><div class="card-label">Routine</div><div class="card-value">6</div><div class="card-desc">File or delegate</div></div>
     </div>
 
+    <div style="display:flex; gap:8px; margin-bottom:10px; max-width:600px; width:100%;">
+      <div style="flex:1; background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:12px; color:var(--text-3);">Search patient, sender, or content…</div>
+      <div style="background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:12px; color:var(--text-3);">All urgencies ▾</div>
+      <div style="background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:12px; color:var(--text-3);">All sources ▾</div>
+    </div>
+
     <div class="inbox-mock">
       <div class="inbox-mock-row critical">
         <div style="flex:1;">
@@ -512,7 +518,7 @@
           </div>
           <div class="mock-summary">Critical K+ 6.3 in cardiac patient — AKI + arrhythmia risk</div>
         </div>
-        <div class="mock-action">Escalate ▸</div>
+        <div class="mock-action">Call patient now ▸</div>
       </div>
       <div class="inbox-mock-row urgent">
         <div style="flex:1;">
@@ -523,7 +529,7 @@
           </div>
           <div class="mock-summary">Nephrology referral bounced — CKD workup stalled</div>
         </div>
-        <div class="mock-action brand">Resubmit ▸</div>
+        <div class="mock-action brand">Resubmit referral ▸</div>
       </div>
       <div class="inbox-mock-row soon">
         <div style="flex:1;">
@@ -534,7 +540,7 @@
           </div>
           <div class="mock-summary">HbA1c 8.4% — worsening T2DM, treatment escalation needed</div>
         </div>
-        <div class="mock-action brand">Recall ▸</div>
+        <div class="mock-action brand">Book call ▸</div>
       </div>
       <div class="inbox-mock-row routine">
         <div style="flex:1;">
@@ -548,6 +554,7 @@
         <div class="mock-action brand">File ▸</div>
       </div>
     </div>
+    <p class="text-3" style="margin-top:8px;">Every disposition gets its own action and a differently-shaped task — not one generic "Approve &amp; file" for everything.</p>
   </div>
 
   <!-- ── Slide 6: How triage works ── -->
@@ -600,10 +607,11 @@
     </div>
   </div>
 
-  <!-- ── Slide 8: Pre-visit brief ── -->
+  <!-- ── Slide 8: Visits / pre-visit brief ── -->
   <div class="slide" id="slide-7">
-    <div class="label">Feature 3 · Pre-visit brief</div>
-    <h2>The chart scan<br>that never had time to happen.</h2>
+    <div class="label">Feature 3 · Visits</div>
+    <h2>Every visit shows up<br>already prepped.</h2>
+    <p style="margin-bottom:6px;">A dedicated <strong>Visits</strong> tab — not just a lookup triggered from the inbox — lists the whole day before the first patient arrives: 8 appointments · 32 open threads to review.</p>
 
     <div class="brief-card">
       <div style="font-size:11px; color:var(--text-3); margin-bottom:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.07em;">Werner Lueilwitz · 51M · 11:40 appointment</div>
@@ -614,6 +622,10 @@
         <span class="brief-action-item">Initiate SGLT2 inhibitor (eGFR 55 — safe)</span>
         <span class="brief-action-item">Set 3-month HbA1c recall</span>
         <span class="brief-action-item">Confirm nephrology referral sent</span>
+      </div>
+      <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:11px; font-weight:700; padding:4px 10px; border-radius:4px; background:var(--brand); color:#fff;">Mark visit done ▸</span>
+        <span class="text-3" style="font-size:11px;">→ open threads above become follow-up tasks, assigned to nurse</span>
       </div>
     </div>
 
@@ -648,6 +660,21 @@
         </ul>
       </div>
     </div>
+  </div>
+
+  <!-- ── Slide 9b: Admin / clinic summary ── -->
+  <div class="slide" id="slide-admin">
+    <div class="label">Feature 5 · Clinic oversight</div>
+    <h2>One page shows how<br>the whole clinic's day is going.</h2>
+    <p>Inbox volume, task load, and visit prep coverage — synthesized clinic-wide, not just one clinician's queue. Today and all-time, side by side.</p>
+
+    <div class="cards-row" style="grid-template-columns: repeat(3, 1fr); max-width:700px;">
+      <div class="card r"><div class="card-label">Inbox · all-time</div><div class="card-value">18</div><div class="card-desc">4 critical · 2 urgent</div></div>
+      <div class="card r"><div class="card-label">Tasks open</div><div class="card-value">5</div><div class="card-desc">1 MD · 4 nurse · 0 MOA</div></div>
+      <div class="card r"><div class="card-label">Visits today</div><div class="card-value">8</div><div class="card-desc">1 done · 7 upcoming</div></div>
+    </div>
+
+    <p class="text-3" style="margin-top:10px; max-width:640px;">No individual clinician logins exist in this dataset, so the rollup is by role (MD / nurse / MOA) rather than by name — the real granularity this data model supports today.</p>
   </div>
 
   <!-- ── Slide 10: Patient data ── -->
@@ -697,7 +724,7 @@
       </tr>
       <tr>
         <td class="rank"></td>
-        <td><div class="item-name">Integration over fragmentation</div><div class="item-note">Single login — triage, briefs, forms, referrals, safety net, tasks in one shell. No new tabs.</div></td>
+        <td><div class="item-name">Integration over fragmentation</div><div class="item-note">Single login — inbox, visits, safety net, tasks, and clinic admin in one shell. No new tools.</div></td>
         <td class="check">✓</td>
       </tr>
       <tr>
@@ -819,7 +846,7 @@
 <nav class="slide-nav">
   <button class="nav-btn" id="prevBtn" onclick="go(-1)" disabled>←</button>
   <div class="dots" id="dots"></div>
-  <span class="slide-counter" id="counter">1 / 13</span>
+  <span class="slide-counter" id="counter">1 / 15</span>
   <button class="nav-btn" id="nextBtn" onclick="go(1)">→</button>
 </nav>
 

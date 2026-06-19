@@ -39,7 +39,7 @@ async function main() {
     id: user.id,
     email: DEMO_EMAIL,
     clinic_id: DEMO_CLINIC_ID,
-    role: "clinician",
+    role: "admin",
     full_name: "Demo Clinician",
   });
 
