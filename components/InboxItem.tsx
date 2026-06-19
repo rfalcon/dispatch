@@ -40,11 +40,13 @@ export default function InboxItemRow({
   const [formResult, setFormResult] = useState<Record<string, unknown> | null>(null);
   const [referralResult, setReferralResult] = useState<Record<string, unknown> | null>(null);
   const [actionEdit, setActionEdit] = useState("");
+  const [triageError, setTriageError] = useState("");
   const { addTask, refreshTasks } = useTaskContext();
 
   async function loadTriage() {
     if (triageState !== "untriaged") { setExpanded((e) => !e); return; }
     setTriageState("triaging");
+    setTriageError("");
     try {
       const res = await fetch("/api/triage", {
         method: "POST",
@@ -57,8 +59,12 @@ export default function InboxItemRow({
         setActionEdit(data.result.draft_action);
         setTriageState("triaged");
         setExpanded(true);
+      } else {
+        setTriageError(data.error ?? "Failed to triage item");
+        setTriageState("untriaged");
       }
     } catch {
+      setTriageError("Network error");
       setTriageState("untriaged");
     }
   }
@@ -92,6 +98,23 @@ export default function InboxItemRow({
     await refreshTasks();
   }
 
+  async function recordResolution(decision: "actioned" | "escalated" | "snoozed") {
+    if (!triage) return;
+    await fetch("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        itemId: item.id,
+        triageResultId: triage.id,
+        decision,
+        patientName: item.patient_name,
+        skipTask: true,
+      }),
+    });
+    setTriageState(decision);
+    onResolved?.(item.id, decision);
+  }
+
   async function handleFillForm() {
     if (formResult) return;
     const res = await fetch("/api/form", {
@@ -113,6 +136,7 @@ export default function InboxItemRow({
         status: "open",
         confidence: data.result.confidence ?? "medium",
       });
+      await recordResolution("actioned");
     }
   }
 
@@ -137,6 +161,7 @@ export default function InboxItemRow({
         status: "open",
         confidence: data.result.confidence ?? "high",
       });
+      await recordResolution("actioned");
     }
   }
 
@@ -258,6 +283,12 @@ export default function InboxItemRow({
 
           {triageState === "triaging" && (
             <span style={{ fontSize: 11, color: "var(--text-3)" }}>Triaging…</span>
+          )}
+
+          {triageError && triageState === "untriaged" && (
+            <span style={{ fontSize: 11, color: "var(--critical-text)" }} title={triageError}>
+              ⚠ Failed — tap to retry
+            </span>
           )}
         </div>
       </button>

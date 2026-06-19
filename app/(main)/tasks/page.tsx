@@ -50,11 +50,11 @@ export default function TasksPage() {
 
   const hasFilters = query.trim() !== "" || kindFilter !== "all" || assigneeFilter !== "all";
 
-  async function updateStatus(id: string, status: "open" | "done" | "snoozed") {
+  async function updateStatus(id: string, status: "open" | "done" | "snoozed", body?: string) {
     await fetch("/api/tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
+      body: JSON.stringify({ id, status, ...(body !== undefined ? { body } : {}) }),
     });
     await refreshTasks();
   }
@@ -168,8 +168,44 @@ function SectionHeader({ label, count }: { label: string; count: number }) {
   );
 }
 
-function TaskCard({ task, onUpdateStatus }: { task: Task; onUpdateStatus: (id: string, status: "open" | "done" | "snoozed") => void }) {
+function TaskCard({ task, onUpdateStatus }: { task: Task; onUpdateStatus: (id: string, status: "open" | "done" | "snoozed", body?: string) => void }) {
   const [expanded, setExpanded] = useState(false);
+  const [referralError, setReferralError] = useState("");
+  const [resubmitting, setResubmitting] = useState(false);
+
+  async function handleResubmitReferral(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!task.source_id || resubmitting) return;
+    setResubmitting(true);
+    setReferralError("");
+    try {
+      const res = await fetch("/api/referral", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId: task.source_id }),
+      });
+      const data = await res.json();
+      if (data.result) {
+        // Write the draft into the task's own body — marking the task done
+        // re-sorts it into a different section, which unmounts/remounts
+        // this component, so anything held in local state would vanish.
+        const body = [
+          `Resubmitted → ${data.result.clinic ?? ""}`,
+          data.result.addressed_gaps?.length ? `Addressed: ${data.result.addressed_gaps.join(" · ")}` : "",
+          "",
+          data.result.referral_text ?? "",
+        ].filter(Boolean).join("\n");
+        setExpanded(true);
+        onUpdateStatus(task.id, "done", body);
+      } else {
+        setReferralError(data.error ?? "Failed to resubmit referral");
+      }
+    } catch {
+      setReferralError("Network error");
+    } finally {
+      setResubmitting(false);
+    }
+  }
 
   return (
     <div style={{
@@ -178,9 +214,12 @@ function TaskCard({ task, onUpdateStatus }: { task: Task; onUpdateStatus: (id: s
       borderRadius: 8, marginBottom: 6,
       opacity: task.status === "done" ? 0.6 : 1,
     }}>
-      <button
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => setExpanded((e) => !e)}
-        style={{ display: "flex", gap: 10, alignItems: "flex-start", width: "100%", padding: "12px 14px", textAlign: "left" }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setExpanded((v) => !v); }}
+        style={{ display: "flex", gap: 10, alignItems: "flex-start", width: "100%", padding: "12px 14px", textAlign: "left", cursor: "pointer" }}
       >
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", marginBottom: 3 }}>
@@ -204,6 +243,19 @@ function TaskCard({ task, onUpdateStatus }: { task: Task; onUpdateStatus: (id: s
         <div style={{ flexShrink: 0, display: "flex", gap: 6, alignItems: "center" }}>
           {task.status === "open" && (
             <>
+              {task.source_kind === "referral" && (
+                <button
+                  onClick={handleResubmitReferral}
+                  disabled={resubmitting}
+                  style={{
+                    fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 4,
+                    background: "var(--brand)", color: "#fff",
+                    cursor: resubmitting ? "default" : "pointer", opacity: resubmitting ? 0.6 : 1,
+                  }}
+                >
+                  {resubmitting ? "Resubmitting…" : "Resubmit referral ▸"}
+                </button>
+              )}
               <button
                 onClick={(e) => { e.stopPropagation(); onUpdateStatus(task.id, "done"); }}
                 style={{ fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 4, background: "var(--brand)", color: "#fff", cursor: "pointer" }}
@@ -227,13 +279,19 @@ function TaskCard({ task, onUpdateStatus }: { task: Task; onUpdateStatus: (id: s
             </button>
           )}
         </div>
-      </button>
+      </div>
 
       {expanded && task.body && (
         <div style={{ borderTop: "1px solid var(--border)", padding: "10px 14px" }}>
           <pre style={{ fontSize: 12, lineHeight: 1.6, whiteSpace: "pre-wrap", fontFamily: "inherit", color: "var(--text-2)", margin: 0 }}>
             {task.body}
           </pre>
+        </div>
+      )}
+
+      {referralError && (
+        <div style={{ borderTop: "1px solid var(--border)", padding: "10px 14px", color: "var(--critical-text)", fontSize: 12 }}>
+          {referralError}
         </div>
       )}
     </div>
