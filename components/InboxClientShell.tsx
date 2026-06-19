@@ -74,10 +74,29 @@ function SummaryCards({ items }: { items: InboxItem[] }) {
   );
 }
 
-export default function InboxClientShell({ items }: { items: InboxItem[] }) {
+type Decision = "actioned" | "escalated" | "snoozed";
+
+export default function InboxClientShell({
+  items,
+  decisions,
+}: {
+  items: InboxItem[];
+  decisions: Record<string, Decision>;
+}) {
   const [drawerPatient, setDrawerPatient] = useState<{ uuid: string; name: string } | null>(null);
+  const [resolvedMap, setResolvedMap] = useState<Record<string, Decision>>(decisions);
+  const [showResolved, setShowResolved] = useState(false);
   const notify = useNotify();
   const firedRef = useRef(false);
+
+  function handleResolved(itemId: string, decision: Decision) {
+    setResolvedMap((cur) => ({ ...cur, [itemId]: decision }));
+  }
+
+  // Snoozed items stay visible (deprioritized) — only actioned/escalated
+  // items actually leave the active queue, same as marking a task done.
+  const activeItems = items.filter((i) => resolvedMap[i.id] !== "actioned" && resolvedMap[i.id] !== "escalated");
+  const resolvedItems = items.filter((i) => resolvedMap[i.id] === "actioned" || resolvedMap[i.id] === "escalated");
 
   // Demo: simulate two new results landing live — one critical (always breaks
   // through "Don't interrupt"), one routine-urgency (held while focused).
@@ -112,21 +131,58 @@ export default function InboxClientShell({ items }: { items: InboxItem[] }) {
           Inbox
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-3)", margin: "4px 0 0" }}>
-          {items.length} items · triaged, ranked, and routed by AI
+          {activeItems.length} active
+          {resolvedItems.length > 0 && ` · ${resolvedItems.length} resolved`}
+          {" "}· triaged, ranked, and routed by AI
         </p>
       </div>
 
-      <SummaryCards items={items} />
+      <SummaryCards items={activeItems} />
 
       <div>
-        {items.map((item) => (
+        {activeItems.map((item) => (
           <InboxItemRow
             key={item.id}
             item={item}
             onOpenDrawer={(uuid, name) => setDrawerPatient({ uuid, name })}
+            initialDecision={resolvedMap[item.id]}
+            onResolved={handleResolved}
           />
         ))}
+        {activeItems.length === 0 && (
+          <div style={{ color: "var(--text-3)", fontSize: 13, padding: "32px 0", textAlign: "center" }}>
+            Inbox clear — everything's been actioned or escalated.
+          </div>
+        )}
       </div>
+
+      {resolvedItems.length > 0 && (
+        <div style={{ marginTop: 20 }}>
+          <button
+            onClick={() => setShowResolved((s) => !s)}
+            style={{
+              fontSize: 12, fontWeight: 600, color: "var(--text-3)",
+              background: "none", border: "none", cursor: "pointer", padding: "4px 0",
+              display: "flex", alignItems: "center", gap: 6,
+            }}
+          >
+            {showResolved ? "▾" : "▸"} Resolved ({resolvedItems.length})
+          </button>
+          {showResolved && (
+            <div style={{ marginTop: 8 }}>
+              {resolvedItems.map((item) => (
+                <InboxItemRow
+                  key={item.id}
+                  item={item}
+                  onOpenDrawer={(uuid, name) => setDrawerPatient({ uuid, name })}
+                  initialDecision={resolvedMap[item.id]}
+                  onResolved={handleResolved}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {drawerPatient && (
         <PatientDrawer

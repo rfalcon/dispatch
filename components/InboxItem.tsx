@@ -26,11 +26,15 @@ const DISPOSITION_ACTION: Record<string, { label: string; kind: "primary" | "for
 export default function InboxItemRow({
   item,
   onOpenDrawer,
+  initialDecision,
+  onResolved,
 }: {
   item: InboxItem;
   onOpenDrawer: (patientUuid: string, patientName: string) => void;
+  initialDecision?: "actioned" | "escalated" | "snoozed";
+  onResolved?: (itemId: string, decision: "actioned" | "escalated" | "snoozed") => void;
 }) {
-  const [triageState, setTriageState] = useState<TriageState>("untriaged");
+  const [triageState, setTriageState] = useState<TriageState>(initialDecision ?? "untriaged");
   const [triage, setTriage] = useState<TriageResult | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [formResult, setFormResult] = useState<Record<string, unknown> | null>(null);
@@ -84,6 +88,7 @@ export default function InboxItemRow({
     });
 
     setTriageState(decision);
+    onResolved?.(item.id, decision);
     await refreshTasks();
   }
 
