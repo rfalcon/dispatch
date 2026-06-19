@@ -274,23 +274,24 @@
   <div class="inner">
     <a href="#s1">1 · Inbox</a>
     <a href="#s2">2 · Triage card</a>
-    <a href="#s3">3 · Approve/escalate</a>
+    <a href="#s3">3 · Actions</a>
     <a href="#s4">4 · Patient drawer</a>
     <a href="#s5">5 · DND toggle</a>
     <a href="#s6">6 · Live alert</a>
-    <a href="#s7">7 · Held digest</a>
-    <a href="#s8">8 · Safety net</a>
-    <a href="#s9">9 · Rule engine</a>
-    <a href="#s10">10 · Task queue</a>
-    <a href="#s11">11 · Search/filter</a>
-    <a href="#s12">12 · Clinic + roles</a>
+    <a href="#s7">7 · Critical breaks through</a>
+    <a href="#s8">8 · Held digest</a>
+    <a href="#s9">9 · Safety net</a>
+    <a href="#s10">10 · Rule engine</a>
+    <a href="#s11">11 · Visits</a>
+    <a href="#s12">12 · Task queue</a>
+    <a href="#s13">13 · Admin summary</a>
   </div>
 </div>
 
 <div class="wrap">
 
   <header class="page-head">
-    <div class="label">Demo script · ~8 minutes</div>
+    <div class="label">Demo script · ~9 minutes</div>
     <h1>Dispatch — judge walkthrough</h1>
     <p>A step-by-step path through every feature, in the order that tells the best story: triage → control over interruptions → the safety net underneath the AI → auditability. Each step has what to click and what to say out loud.</p>
   </header>
@@ -311,6 +312,7 @@
     <ul class="do-list">
       <li><span class="icon">✓</span>Note the four colored counts up top — each is a distinct hue (red / amber / blue / gray), not just a shade of the same color, so urgency is readable in half a second.</li>
       <li><span class="icon">✓</span>Scroll the list once to show items are pre-ranked, most urgent first.</li>
+      <li><span class="icon">✓</span>Point out the search box and the urgency/source filters above the list — useful if a judge asks "can you find just the fax items" or similar.</li>
     </ul>
     <div class="watch"><b>Watch for:</b> if "Review soon" and "Urgent" still look the same color, hard refresh — that fix landed recently.</div>
   </section>
@@ -331,13 +333,16 @@
 
   <section id="s3" class="step">
     <div class="step-num">3</div>
-    <div class="timing">~30s</div>
+    <div class="timing">~45s</div>
     <div class="kicker">Inbox → detail</div>
-    <h2>Approve & file, or escalate</h2>
-    <p>Edit the proposed action text slightly, then click <b>Approve & file</b>.</p>
-    <div class="say">The clinician stays in the loop on every single item — approve, edit, or escalate. Nothing auto-closes itself.</div>
+    <h2>Every disposition gets its own action</h2>
+    <span class="tag feature">Disposition-specific actions</span>
+    <p>Open a couple more items with different outcomes — a critical lab, a bounced referral, a stable routine result.</p>
+    <div class="say">Notice the action button changes per item, not one generic "Approve & file" for everything: a critical lab reads "Call patient now," a bounced referral reads "Resubmit referral" and drafts the resubmission letter inline, a stable result just reads "File." Each one creates a differently-shaped task, assigned to the right role automatically — MD, nurse, or MOA.</div>
     <ul class="do-list">
-      <li><span class="icon">✓</span>Mention this creates an auditable task behind the scenes — segue line for step 10.</li>
+      <li><span class="icon">✓</span>Open the critical potassium item — the quick-action chip on the row and the button inside the expanded card both read "Call patient now ▸," not "Escalate."</li>
+      <li><span class="icon">✓</span>Open Werner Lueilwitz's bounced referral fax — click "Resubmit referral ▸" and show the AI-drafted resubmission letter appear inline.</li>
+      <li><span class="icon">✓</span>Edit a proposed action slightly before approving, on any item, to show the clinician owns the final wording — mention this creates an auditable task behind the scenes, segue line for step 12.</li>
     </ul>
   </section>
 
@@ -427,25 +432,46 @@
   <section id="s11" class="step">
     <div class="step-num">11</div>
     <div class="timing">~45s</div>
-    <div class="kicker">Nav → Tasks</div>
-    <h2>Task queue — the audit trail, searchable and filterable</h2>
-    <span class="tag feature">Search & filter</span>
-    <p>Click <b>Tasks</b> in the nav.</p>
-    <div class="say">Every action anyone takes — approve, escalate, queue from safety net — creates an auditable task here. Nothing is just a click that disappears.</div>
+    <div class="kicker">Nav → Visits</div>
+    <h2>Visits — pre-visit prep happens before the patient arrives</h2>
+    <span class="tag feature">Pre-visit brief</span>
+    <p>Click <b>Visits</b> in the nav.</p>
+    <div class="say">This isn't a lookup you trigger by clicking into an inbox item — it's a standing daily schedule. Before the first patient walks in, every appointment already has a chart-history brief: story so far, open threads, suggested actions for today.</div>
     <ul class="do-list">
-      <li><span class="icon">✓</span>Type a patient name or keyword into the search box — list filters live.</li>
-      <li><span class="icon">✓</span>Use the "kind" dropdown (Triage / Form / Referral / Safety net / Consult) and the "assignee" dropdown (MD / nurse / MOA) to narrow further.</li>
-      <li><span class="icon">✓</span>Click "Clear" to reset, then mark a task <b>✓ Done</b> or <b>⏸</b> snooze to show status transitions.</li>
+      <li><span class="icon">✓</span>Expand a visit card to show the brief — story so far, open threads, suggested actions.</li>
+      <li><span class="icon">✓</span>Click "Mark visit done ▸" on one — it moves into the Done section, and its open threads convert into follow-up tasks assigned to nurse.</li>
     </ul>
+    <div class="watch"><b>Watch for:</b> "Reset demo" also resets visit-done status back to upcoming, alongside clearing tasks and triage actions — useful for re-running the whole demo fresh.</div>
   </section>
 
   <section id="s12" class="step">
     <div class="step-num">12</div>
-    <div class="timing">~20s</div>
-    <div class="kicker">Top nav</div>
-    <h2>Clinic identity & role-based access</h2>
-    <p>Point at the clinic name shown next to the Dispatch wordmark in the top-left, and the "Admin" badge next to the signed-in user if applicable.</p>
-    <div class="say">This is built multi-tenant from day one — every profile is scoped to a clinic, and admins get an extra nav item for clinic-wide oversight that regular clinicians don't see.</div>
+    <div class="timing">~45s</div>
+    <div class="kicker">Nav → Tasks</div>
+    <h2>Task queue — the audit trail, searchable and filterable</h2>
+    <span class="tag feature">Search & filter</span>
+    <p>Click <b>Tasks</b> in the nav.</p>
+    <div class="say">Every action anyone takes — approve, escalate, queue from safety net, mark a visit done — creates an auditable task here. Nothing is just a click that disappears.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Type a patient name or keyword into the search box — list filters live.</li>
+      <li><span class="icon">✓</span>Use the "kind" dropdown (Triage / Form / Referral / Safety net / Visit) and the "assignee" dropdown (MD / nurse / MOA) to narrow further — the follow-up task from the visit you just marked done shows up under "Visit."</li>
+      <li><span class="icon">✓</span>Click "Clear" to reset, then mark a task <b>✓ Done</b> or <b>⏸</b> snooze to show status transitions.</li>
+    </ul>
+  </section>
+
+  <section id="s13" class="step">
+    <div class="step-num">13</div>
+    <div class="timing">~30s</div>
+    <div class="kicker">Nav → Admin</div>
+    <h2>Admin summary — clinic-wide stats, role-gated</h2>
+    <span class="tag feature">Clinic oversight</span>
+    <p>Click <b>Admin</b> in the nav — visible because the signed-in demo account has admin role.</p>
+    <div class="say">This used to be a placeholder with every number hardcoded to a dash. Now it's real: inbox triage volume and urgency mix, task queue health, and how much of today's schedule has pre-visit prep done — Today and all-time, side by side.</div>
+    <ul class="do-list">
+      <li><span class="icon">✓</span>Point out the task breakdown by role (MD / nurse / MOA) — this dataset has no individual-clinician logins, so the rollup is by role rather than by name, the real granularity the data model supports today.</li>
+      <li><span class="icon">✓</span>Scroll to the visit coverage card — appointments done vs upcoming, total open threads surfaced across today's briefs.</li>
+    </ul>
+    <div class="watch"><b>Watch for:</b> the gate is server-side now, not just a hidden nav link — sign in as a non-admin and both the "Admin" tab and the page itself disappear.</div>
   </section>
 
   <div class="closing">
@@ -457,6 +483,7 @@
       <li>"Do not disturb" controls interruption timing, not list visibility — critical findings always break through.</li>
       <li>A hardcoded, deterministic rule engine runs after the AI on every item and can override it — a backstop the model can't talk itself out of.</li>
       <li>Every clinician action becomes an auditable, searchable, filterable task.</li>
+      <li>Pre-visit prep runs proactively for the whole day's schedule, not just on request — and a role-gated admin page rolls all of it up clinic-wide.</li>
     </ul>
   </div>
 
