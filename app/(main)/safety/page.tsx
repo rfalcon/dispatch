@@ -38,7 +38,10 @@ export default function SafetyPage() {
 
   async function handleAction(loop: OpenLoop) {
     await addTask({
-      source_kind: "safety",
+      // pending_referral loops map to an inbox item with a ready-to-send
+      // referral draft — tag them "referral" so the Task card can offer
+      // the actual resubmit action instead of being a dead-end note.
+      source_kind: loop.kind === "pending_referral" ? "referral" : "safety",
       source_id: loop.source_ref,
       patient_id: null,
       patient_name: loop.patient_name,
