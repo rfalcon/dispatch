@@ -1,6 +1,6 @@
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import VisitsClientShell, { type ScheduleEntry } from "@/components/VisitsClientShell";
-import type { Brief, Patient } from "@/types";
+import type { Brief, OpenLoop, Patient } from "@/types";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,18 @@ export default async function VisitsPage() {
     completeByAppt[b.appointment_id] = (b.accepted_actions as Record<string, string> | null)?._visit_complete === "yes";
   }
 
+  // Safety-net loops aren't linked to appointments by id (the synthetic
+  // dataset only ties them to a patient name, same as /api/safety) — match
+  // on patient_name so a patient's open loops surface on their visit card
+  // without the physician needing to switch to the Safety net tab.
+  const { data: safetyCached } = await db
+    .from("safety_results")
+    .select("loops_json")
+    .order("generated_at", { ascending: false })
+    .limit(1)
+    .single();
+  const allLoops = (safetyCached?.loops_json ?? []) as OpenLoop[];
+
   const schedule: ScheduleEntry[] = (appts ?? []).map((a) => {
     const patient = (Array.isArray(a.patient) ? a.patient[0] : a.patient) as Patient | null;
     return {
@@ -43,6 +55,7 @@ export default async function VisitsPage() {
       patient: patient ?? { id: "", name: "Unknown patient", age: 0, sex: "" },
       brief: briefByAppt[a.id] ?? null,
       complete: completeByAppt[a.id] ?? false,
+      safetyLoops: patient ? allLoops.filter((l) => l.patient_name === patient.name) : [],
     };
   });
 
