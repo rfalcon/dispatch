@@ -220,7 +220,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
               <a
-                href="/slides.html"
+                href="/pitch-deck.html"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
