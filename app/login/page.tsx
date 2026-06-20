@@ -4,14 +4,37 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
+const DEMO_EMAIL = "dispatch_demo@dispatch.app";
+const DEMO_PASSWORD = "dispatch";
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  async function handleDemoLogin() {
+    setDemoLoading(true);
+    setError("");
+    setMessage("");
+
+    const supabase = createSupabaseBrowserClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email: DEMO_EMAIL,
+      password: DEMO_PASSWORD,
+    });
+    if (error) {
+      setError(error.message);
+      setDemoLoading(false);
+    } else {
+      router.push("/");
+      router.refresh();
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +88,33 @@ export default function LoginPage() {
             {mode === "signin" ? "Sign in to your clinic" : "Create your account"}
           </div>
         </div>
+
+        {mode === "signin" && (
+          <>
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              disabled={demoLoading || loading}
+              style={{
+                width: "100%", padding: "9px",
+                background: demoLoading ? "var(--text-3)" : "var(--brand-light)",
+                color: "var(--brand)", border: "1px solid var(--brand)", borderRadius: 6,
+                fontSize: 14, fontWeight: 600, cursor: demoLoading ? "default" : "pointer",
+                marginBottom: 8,
+              }}
+            >
+              {demoLoading ? "Signing in…" : "Try the demo ▸"}
+            </button>
+            <div style={{ fontSize: 11, color: "var(--text-3)", textAlign: "center", marginBottom: 18 }}>
+              user: {DEMO_EMAIL} · password: {DEMO_PASSWORD}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
+              <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+              <span style={{ fontSize: 11, color: "var(--text-3)" }}>or sign in manually</span>
+              <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+            </div>
+          </>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 14 }}>
