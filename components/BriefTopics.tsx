@@ -10,8 +10,10 @@ export function openThreadCount(brief: Brief | null): number {
 
 // Shared with PatientDrawer — same rendering for a catch-up brief's topics
 // and flags, used both reactively (inbox patient context) and proactively
-// (pre-visit schedule).
-export default function BriefTopics({ brief }: { brief: Brief }) {
+// (pre-visit schedule). `actionsLabel` lets a caller reframe suggested_actions
+// for its context — e.g. Visits shows these as point-of-care guidance to
+// reference while the patient is in the room, not just a pre-visit to-do.
+export default function BriefTopics({ brief, actionsLabel = "Suggested today" }: { brief: Brief; actionsLabel?: string }) {
   return (
     <>
       {brief.topics.map((topic, i) => (
@@ -44,7 +46,7 @@ export default function BriefTopics({ brief }: { brief: Brief }) {
           {topic.suggested_actions.length > 0 && (
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--brand)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
-                Suggested today
+                {actionsLabel}
               </div>
               {topic.suggested_actions.map((a, j) => (
                 <div key={j} style={{ fontSize: 12, color: "var(--text-2)", display: "flex", gap: 6, marginBottom: 2 }}>

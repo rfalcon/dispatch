@@ -207,7 +207,10 @@ function VisitCard({
         <div style={{ borderTop: "1px solid var(--border)", padding: "14px" }}>
           {entry.brief ? (
             <>
-              <BriefTopics brief={entry.brief} />
+              <div style={{ fontSize: 11, color: "var(--text-3)", marginBottom: 10 }}>
+                Stays open during the encounter — point-of-care guidance below, not just a pre-visit checklist.
+              </div>
+              <BriefTopics brief={entry.brief} actionsLabel="Point-of-care guidance" />
               <div style={{ marginTop: 12 }}>
                 <ConfidenceBadge confidence="high" />
                 <span style={{ fontSize: 11, color: "var(--text-3)", marginLeft: 8 }}>
