@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Brief, Patient } from "@/types";
+import type { Brief, OpenLoop, Patient, Task } from "@/types";
 import BriefTopics, { openThreadCount } from "./BriefTopics";
 import ConfidenceBadge from "./ConfidenceBadge";
 import { useTaskContext } from "./AppShell";
@@ -13,7 +13,15 @@ export interface ScheduleEntry {
   patient: Patient;
   brief: Brief | null;
   complete: boolean;
+  safetyLoops: OpenLoop[];
 }
+
+const LOOP_KIND_LABEL: Record<string, string> = {
+  missing_followup:  "Missing follow-up",
+  pending_referral:  "Pending referral",
+  overdue_task:      "Overdue task",
+  action_from_note:  "Action from note",
+};
 
 export default function VisitsClientShell({ schedule, dateLabel }: { schedule: ScheduleEntry[]; dateLabel: string }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -21,7 +29,7 @@ export default function VisitsClientShell({ schedule, dateLabel }: { schedule: S
     () => Object.fromEntries(schedule.map((s) => [s.appointmentId, s.complete])),
   );
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const { refreshTasks } = useTaskContext();
+  const { tasks, addTask, refreshTasks } = useTaskContext();
 
   async function toggleComplete(appointmentId: string, done: boolean) {
     setPendingId(appointmentId);
@@ -45,6 +53,7 @@ export default function VisitsClientShell({ schedule, dateLabel }: { schedule: S
 
   const totalOpenThreads = upcoming.reduce((n, s) => n + openThreadCount(s.brief), 0);
   const flagged = upcoming.filter((s) => (s.brief?.also_worth_noting.length ?? 0) > 0).length;
+  const withSafetyLoops = upcoming.filter((s) => s.safetyLoops.length > 0).length;
 
   return (
     <>
@@ -60,6 +69,7 @@ export default function VisitsClientShell({ schedule, dateLabel }: { schedule: S
           {completed.length > 0 && ` · ${completed.length} done`}
           {totalOpenThreads > 0 && ` · ${totalOpenThreads} open thread${totalOpenThreads === 1 ? "" : "s"} to review`}
           {flagged > 0 && ` · ${flagged} flagged`}
+          {withSafetyLoops > 0 && ` · ${withSafetyLoops} with safety net items`}
           {" "}· prepped from chart history before patients arrive
         </p>
       </div>
@@ -80,6 +90,8 @@ export default function VisitsClientShell({ schedule, dateLabel }: { schedule: S
             complete={false}
             pending={pendingId === entry.appointmentId}
             onToggleComplete={(done) => toggleComplete(entry.appointmentId, done)}
+            tasks={tasks}
+            addTask={addTask}
           />
         ))}
         {schedule.length > 0 && upcoming.length === 0 && (
@@ -103,6 +115,8 @@ export default function VisitsClientShell({ schedule, dateLabel }: { schedule: S
               complete={true}
               pending={pendingId === entry.appointmentId}
               onToggleComplete={(done) => toggleComplete(entry.appointmentId, done)}
+              tasks={tasks}
+              addTask={addTask}
             />
           ))}
         </div>
@@ -112,7 +126,7 @@ export default function VisitsClientShell({ schedule, dateLabel }: { schedule: S
 }
 
 function VisitCard({
-  entry, expanded, onToggleExpand, complete, pending, onToggleComplete,
+  entry, expanded, onToggleExpand, complete, pending, onToggleComplete, tasks, addTask,
 }: {
   entry: ScheduleEntry;
   expanded: boolean;
@@ -120,9 +134,14 @@ function VisitCard({
   complete: boolean;
   pending: boolean;
   onToggleComplete: (done: boolean) => void;
+  tasks: Task[];
+  addTask: (t: Omit<Task, "id" | "created_at">) => Promise<void>;
 }) {
   const threads = openThreadCount(entry.brief);
   const flags = entry.brief?.also_worth_noting ?? [];
+  const openSafetyLoops = entry.safetyLoops.filter(
+    (l) => !tasks.some((t) => (t.source_kind === "safety" || t.source_kind === "referral") && t.source_id === l.source_ref),
+  );
 
   return (
     <div style={{
@@ -162,6 +181,16 @@ function VisitCard({
                 opacity: 0.85,
               }}>
                 {threads} OPEN THREAD{threads === 1 ? "" : "S"}
+              </span>
+            )}
+            {!complete && openSafetyLoops.length > 0 && (
+              <span style={{
+                fontSize: 10, fontWeight: 700, letterSpacing: "0.06em",
+                padding: "1px 5px", borderRadius: 3,
+                color: "var(--critical-text)", border: "1px solid var(--critical-border)",
+                opacity: 0.85,
+              }}>
+                ⚑ {openSafetyLoops.length} SAFETY NET ITEM{openSafetyLoops.length === 1 ? "" : "S"}
               </span>
             )}
           </div>
@@ -205,6 +234,58 @@ function VisitCard({
 
       {expanded && (
         <div style={{ borderTop: "1px solid var(--border)", padding: "14px" }}>
+          {entry.safetyLoops.length > 0 && (
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--critical-text)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+                Safety net — open loops for this patient
+              </div>
+              {entry.safetyLoops.map((loop) => {
+                const queued = tasks.some((t) => (t.source_kind === "safety" || t.source_kind === "referral") && t.source_id === loop.source_ref);
+                return (
+                  <div key={loop.id} style={{
+                    background: "var(--surface)", border: "1px solid var(--critical-border)",
+                    borderRadius: 8, padding: "10px 12px", marginBottom: 6,
+                  }}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-3)", marginBottom: 3 }}>
+                          {LOOP_KIND_LABEL[loop.kind] ?? loop.kind}
+                        </div>
+                        <div style={{ fontSize: 13, color: "var(--text)", marginBottom: 4 }}>{loop.summary}</div>
+                        <div style={{ fontSize: 12, color: "var(--brand)", fontStyle: "italic" }}>→ {loop.suggested_action}</div>
+                      </div>
+                      <div style={{ flexShrink: 0 }}>
+                        {queued ? (
+                          <span style={{ fontSize: 11, color: "var(--text-3)", fontWeight: 600 }}>✓ Queued</span>
+                        ) : (
+                          <button
+                            onClick={() => addTask({
+                              source_kind: loop.kind === "pending_referral" ? "referral" : "safety",
+                              source_id: loop.source_ref,
+                              patient_id: entry.patient.id || null,
+                              patient_name: entry.patient.name,
+                              title: `Safety net: ${loop.summary.slice(0, 80)}`,
+                              body: loop.suggested_action,
+                              assignee: "MD",
+                              status: "open",
+                              confidence: "high",
+                            })}
+                            style={{
+                              background: "var(--critical-text)", color: "#fff",
+                              padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: "pointer",
+                            }}
+                          >
+                            Queue task ▸
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {entry.brief ? (
             <>
               <div style={{ fontSize: 11, color: "var(--text-3)", marginBottom: 10 }}>

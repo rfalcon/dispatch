@@ -11,6 +11,14 @@ const URGENCY_DOT: Record<string, { color: string; label: string }> = {
   routine: { color: "var(--text-3)",        label: "○" },
 };
 
+type UrgencyLevel = "critical" | "urgent" | "soon" | "routine";
+const LEVEL_LABEL: Record<UrgencyLevel, string> = {
+  critical: "Critical", urgent: "Urgent", soon: "Review soon", routine: "Routine",
+};
+function levelOf(t: { result_status: string; urgency: string }): UrgencyLevel {
+  return t.result_status === "critical" ? "critical" : (t.urgency as UrgencyLevel);
+}
+
 // Each disposition maps to a distinct action — different verb, different
 // default assignee, different task shape — instead of every non-special-cased
 // disposition collapsing into the same generic "Approve & file".
@@ -48,6 +56,11 @@ export default function InboxItemRow({
   const [actionEdit, setActionEdit] = useState("");
   const [triageError, setTriageError] = useState("");
   const [forwardTo, setForwardTo] = useState("");
+  const [showOverride, setShowOverride] = useState(false);
+  const [overrideLevel, setOverrideLevel] = useState<UrgencyLevel>("routine");
+  const [overrideReason, setOverrideReason] = useState("");
+  const [overrideSaving, setOverrideSaving] = useState(false);
+  const [overrideError, setOverrideError] = useState("");
   const { addTask, refreshTasks } = useTaskContext();
 
   async function loadTriage() {
@@ -166,6 +179,40 @@ export default function InboxItemRow({
     });
     setTriageState(decision);
     onResolved?.(item.id, decision);
+  }
+
+  async function handleOverrideSave() {
+    if (!triage) return;
+    if (!overrideReason.trim()) { setOverrideError("Add a reason for the change — it's logged to the audit trail."); return; }
+    setOverrideSaving(true);
+    setOverrideError("");
+    try {
+      const res = await fetch("/api/triage/override", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          triageResultId: triage.id,
+          itemId: item.id,
+          patientName: item.patient_name,
+          patientUuid: item.patient_uuid ?? null,
+          level: overrideLevel,
+          reason: overrideReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.result) {
+        setTriage(data.result);
+        setShowOverride(false);
+        setOverrideReason("");
+        await refreshTasks();
+      } else {
+        setOverrideError(data.error ?? "Failed to save override");
+      }
+    } catch {
+      setOverrideError("Network error");
+    } finally {
+      setOverrideSaving(false);
+    }
   }
 
   async function handleFillForm() {
@@ -348,7 +395,7 @@ export default function InboxItemRow({
       {/* Expanded detail */}
       {expanded && triage && (
         <div style={{ borderTop: "1px solid var(--border)", padding: "14px" }}>
-          <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
             <ConfidenceBadge confidence={triage.confidence} ruleEngaged={triage.rule_engaged} />
             <span style={{ fontSize: 11, color: "var(--text-3)" }}>
               {triage.type.replace("_", " ")} · {triage.result_status}
@@ -358,7 +405,57 @@ export default function InboxItemRow({
                 {triage.reason_flagged}
               </span>
             )}
+            {!isDone && (
+              <button
+                onClick={() => { if (!showOverride) setOverrideLevel(levelOf(triage)); setShowOverride((s) => !s); }}
+                style={{
+                  marginLeft: "auto", fontSize: 11, color: "var(--text-3)",
+                  background: "none", border: "1px solid var(--border)",
+                  borderRadius: 4, padding: "2px 8px", cursor: "pointer",
+                }}
+              >
+                {showOverride ? "Cancel" : "Override urgency ▾"}
+              </button>
+            )}
           </div>
+
+          {showOverride && (
+            <div style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 6, padding: "10px 12px", marginBottom: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-3)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+                Override urgency — currently {LEVEL_LABEL[levelOf(triage)]}
+              </div>
+              <select
+                value={overrideLevel}
+                onChange={(e) => setOverrideLevel(e.target.value as UrgencyLevel)}
+                style={{ padding: "5px 8px", border: "1px solid var(--border)", borderRadius: 4, fontSize: 12, color: "var(--text)", background: "var(--surface)" }}
+              >
+                {(Object.keys(LEVEL_LABEL) as UrgencyLevel[]).map((l) => (
+                  <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
+                ))}
+              </select>
+              <textarea
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                placeholder="Why? e.g. &quot;Patient already aware, follow-up booked&quot; — required, logged to the audit trail."
+                rows={2}
+                style={{
+                  width: "100%", marginTop: 8, padding: "6px 8px",
+                  border: "1px solid var(--border)", borderRadius: 4,
+                  fontSize: 12, fontFamily: "inherit", resize: "vertical", color: "var(--text)",
+                  background: "var(--surface)",
+                }}
+              />
+              {overrideError && <div style={{ color: "var(--critical-text)", fontSize: 11, marginTop: 4 }}>{overrideError}</div>}
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <button onClick={handleOverrideSave} disabled={overrideSaving} style={{ ...btnStyle("primary"), padding: "4px 10px", fontSize: 12 }}>
+                  {overrideSaving ? "Saving…" : "Save override"}
+                </button>
+                <button onClick={() => setShowOverride(false)} style={{ ...btnStyle("ghost"), padding: "4px 10px", fontSize: 12 }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Draft action — editable */}
           <label style={{ fontSize: 11, fontWeight: 600, color: "var(--text-3)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
