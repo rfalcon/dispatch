@@ -8,10 +8,24 @@ export default async function VisitsPage() {
   const db = createSupabaseServiceClient();
   const todayStr = new Date().toISOString().split("T")[0];
 
+  // Seed data pins appointments to a single fixed day, so an exact match on
+  // today's wall-clock date breaks as soon as the demo is run on a later
+  // day. Instead, show whichever seeded day is closest to today — exact
+  // match when available, otherwise the nearest date in either direction —
+  // so the schedule never silently goes empty as time passes.
+  const { data: allDates } = await db.from("appointments").select("visit_date");
+  const distinctDates = [...new Set((allDates ?? []).map((d) => d.visit_date))];
+  const scheduleDate = distinctDates.includes(todayStr)
+    ? todayStr
+    : distinctDates.sort((a, b) =>
+        Math.abs(new Date(a).getTime() - new Date(todayStr).getTime()) -
+        Math.abs(new Date(b).getTime() - new Date(todayStr).getTime()),
+      )[0];
+
   const { data: appts, error } = await db
     .from("appointments")
     .select("id, visit_time, agenda, patient:patients(id, name, age, sex)")
-    .eq("visit_date", todayStr)
+    .eq("visit_date", scheduleDate ?? todayStr)
     .order("visit_time", { ascending: true });
 
   if (error) {
@@ -59,5 +73,8 @@ export default async function VisitsPage() {
     };
   });
 
-  return <VisitsClientShell schedule={schedule} dateLabel={new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} />;
+  const labelDate = scheduleDate ? new Date(`${scheduleDate}T00:00:00Z`) : new Date();
+  const dateLabel = labelDate.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+
+  return <VisitsClientShell schedule={schedule} dateLabel={dateLabel} />;
 }
