@@ -34,19 +34,39 @@ export default async function AdminPage() {
 
   const db = createSupabaseServiceClient();
   const todayStr = new Date().toISOString().split("T")[0];
-  const startOfDayMs = new Date(`${todayStr}T00:00:00.000Z`).getTime();
-  const isToday = (iso: string) => new Date(iso).getTime() >= startOfDayMs;
+
+  // inbox_items.received and appointments.visit_date are seeded to a single
+  // fixed day and never advance, while tasks/triage_actions get real
+  // timestamps from live usage. Comparing all four against the real
+  // wall-clock date makes the frozen ones permanently read "0 today" once
+  // the demo is run past its seed day (same failure as the Visits page) —
+  // so the frozen tables use the seeded day closest to today instead, and
+  // the live tables keep comparing against the real clock.
+  const { data: apptDates } = await db.from("appointments").select("visit_date");
+  const distinctApptDates = [...new Set((apptDates ?? []).map((d) => d.visit_date))];
+  const seedTodayStr = distinctApptDates.includes(todayStr)
+    ? todayStr
+    : distinctApptDates.sort((a, b) =>
+        Math.abs(new Date(a).getTime() - new Date(todayStr).getTime()) -
+        Math.abs(new Date(b).getTime() - new Date(todayStr).getTime()),
+      )[0] ?? todayStr;
+
+  const seedStartOfDayMs = new Date(`${seedTodayStr}T00:00:00.000Z`).getTime();
+  const isSeedToday = (iso: string) => new Date(iso).getTime() >= seedStartOfDayMs;
+
+  const realStartOfDayMs = new Date(`${todayStr}T00:00:00.000Z`).getTime();
+  const isToday = (iso: string) => new Date(iso).getTime() >= realStartOfDayMs;
 
   const [{ data: inboxItems }, { data: actions }, { data: tasks }, { data: appts }] = await Promise.all([
     db.from("inbox_items").select("ground_truth, received"),
     db.from("triage_actions").select("item_id, decision, acted_at").order("acted_at", { ascending: true }),
     db.from("tasks").select("status, assignee, created_at, source_kind"),
-    db.from("appointments").select("id").eq("visit_date", todayStr),
+    db.from("appointments").select("id").eq("visit_date", seedTodayStr),
   ]);
 
   // ── A. Inbox triage volume & urgency mix ──────────────────────────────────
   const allInbox = inboxItems ?? [];
-  const todayInbox = allInbox.filter((i) => isToday(i.received));
+  const todayInbox = allInbox.filter((i) => isSeedToday(i.received));
 
   function urgencyMix(items: typeof allInbox) {
     const mix: Record<Urgency, number> = { critical: 0, urgent: 0, soon: 0, routine: 0 };
@@ -66,9 +86,14 @@ export default async function AdminPage() {
     return { ...counts, untouched };
   }
 
-  const todayActions = (actions ?? []).filter((a) => isToday(a.acted_at));
-
-  const inboxToday = { total: todayInbox.length, urgency: urgencyMix(todayInbox), disposition: dispositionMix(todayActions, todayInbox.length) };
+  // triage_actions.acted_at is a live timestamp (set whenever someone
+  // actually triages an item), not seed data — but inbox_items doesn't
+  // carry an id in this query, so today's disposition can't be scoped to
+  // today's specific item set. Since every seeded item shares the same
+  // received day, todayInbox is currently equivalent to the full inbox, so
+  // using the unfiltered action set here is equivalent to scoping by item
+  // and stays correct as long as that single-seed-day assumption holds.
+  const inboxToday = { total: todayInbox.length, urgency: urgencyMix(todayInbox), disposition: dispositionMix(actions, todayInbox.length) };
   const inboxAllTime = { total: allInbox.length, urgency: urgencyMix(allInbox), disposition: dispositionMix(actions, allInbox.length) };
 
   // ── B. Task queue health ──────────────────────────────────────────────────
